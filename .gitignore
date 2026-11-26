@@ -1,0 +1,4 @@
+# Configuração local do Supabase — NUNCA commitar este arquivo
+# Ele contém a URL e a chave pública do projeto Supabase.
+# Use supabase-config.example.js como referência.
+supabase-config.js

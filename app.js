@@ -9,7 +9,7 @@
     exploreQuery: '',
     selectedRegion: 'Todos',
     selectedStyle: null,
-    favorites: new Set(['lencois-maranhenses', 'kyoto-japao']),
+    favorites: new Set(),
     myTrips: [...initialTrips],
     activeDetailId: null,
     session: null,
@@ -139,10 +139,18 @@
     return false;
   }
 
-  function toggleFavorite(id, event) {
+  async function toggleFavorite(id, event) {
     if (event) event.stopPropagation();
+    if (!state.session) {
+      requireAuth(null, 'Entre na sua conta para salvar favoritos.');
+      return;
+    }
     const dest = getDestById(id);
-    if (state.favorites.has(id)) {
+    const userId = state.session.user.id;
+    const isFav = state.favorites.has(id);
+
+    // Atualiza a UI imediatamente (otimista)
+    if (isFav) {
       state.favorites.delete(id);
       showToast(`${dest ? dest.name : 'Destino'} removido dos favoritos`);
     } else {
@@ -150,8 +158,26 @@
       showToast(`${dest ? dest.name : 'Destino'} salvo nos favoritos`);
     }
     renderCurrentTab();
-    if (state.activeDetailId === id) {
-      renderDetail(id);
+    if (state.activeDetailId === id) renderDetail(id);
+
+    // Persiste no banco em background
+    try {
+      if (isFav) {
+        await Auth.removeFavorite(userId, id);
+      } else {
+        await Auth.addFavorite(userId, id);
+      }
+    } catch (err) {
+      // Reverte se o banco falhar
+      if (isFav) {
+        state.favorites.add(id);
+        showToast('Erro ao remover favorito. Tente novamente.');
+      } else {
+        state.favorites.delete(id);
+        showToast('Erro ao salvar favorito. Tente novamente.');
+      }
+      renderCurrentTab();
+      if (state.activeDetailId === id) renderDetail(id);
     }
   }
 
@@ -1614,6 +1640,8 @@
     if (session) {
       state.session = session;
       state.profile = await Auth.getProfile(session.user);
+      const favIds = await Auth.getFavorites(session.user.id);
+      state.favorites = new Set(favIds);
       closeAuth();
       renderCurrentTab();
     } else {
@@ -1624,12 +1652,15 @@
       state.session = nextSession || null;
       if (nextSession && nextSession.user) {
         state.profile = await Auth.getProfile(nextSession.user);
+        const favIds = await Auth.getFavorites(nextSession.user.id);
+        state.favorites = new Set(favIds);
         if (event === 'SIGNED_IN') {
           closeAuth();
           renderCurrentTab();
         }
       } else if (event === 'SIGNED_OUT') {
         state.profile = null;
+        state.favorites = new Set();
         renderCurrentTab();
       }
     });

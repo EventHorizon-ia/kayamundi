@@ -190,6 +190,51 @@
       });
 
       return data;
+    },
+
+    // ----------------------------------------------------------------
+    // Favoritos — integração com public.favorites
+    // ----------------------------------------------------------------
+
+    async getFavorites(userId) {
+      if (!client || !userId) return [];
+      const { data, error } = await client
+        .from('favorites')
+        .select('destination_id')
+        .eq('user_id', userId);
+
+      if (error) {
+        console.warn('[KayaAuth] Erro ao buscar favoritos:', error.message);
+        return [];
+      }
+      return (data || []).map((row) => row.destination_id);
+    },
+
+    async addFavorite(userId, destinationId) {
+      ensureConfigured();
+      const { error } = await client
+        .from('favorites')
+        .insert({ user_id: userId, destination_id: destinationId });
+
+      if (error && error.code !== '23505') {
+        // 23505 = unique_violation (já favoritado — ignora silenciosamente)
+        console.warn('[KayaAuth] Erro ao adicionar favorito:', error.message);
+        throw new Error('Não foi possível salvar o favorito. Tente novamente.');
+      }
+    },
+
+    async removeFavorite(userId, destinationId) {
+      ensureConfigured();
+      const { error } = await client
+        .from('favorites')
+        .delete()
+        .eq('user_id', userId)
+        .eq('destination_id', destinationId);
+
+      if (error) {
+        console.warn('[KayaAuth] Erro ao remover favorito:', error.message);
+        throw new Error('Não foi possível remover o favorito. Tente novamente.');
+      }
     }
   };
 })();
