@@ -168,6 +168,7 @@
         await Auth.addFavorite(userId, id);
       }
     } catch (err) {
+      console.error('[KayaMundi] Falha ao persistir favorito:', err);
       // Reverte se o banco falhar
       if (isFav) {
         state.favorites.add(id);
@@ -1648,16 +1649,23 @@
       openAuth('welcome');
     }
 
-    Auth.onAuthStateChange(async (event, nextSession) => {
+    Auth.onAuthStateChange((event, nextSession) => {
       state.session = nextSession || null;
       if (nextSession && nextSession.user) {
-        state.profile = await Auth.getProfile(nextSession.user);
-        const favIds = await Auth.getFavorites(nextSession.user.id);
-        state.favorites = new Set(favIds);
-        if (event === 'SIGNED_IN') {
-          closeAuth();
-          renderCurrentTab();
-        }
+        // Adia chamadas ao Supabase para fora do lock interno de onAuthStateChange (evita deadlock no supabase-js v2)
+        setTimeout(async () => {
+          try {
+            state.profile = await Auth.getProfile(nextSession.user);
+            const favIds = await Auth.getFavorites(nextSession.user.id);
+            state.favorites = new Set(favIds);
+            if (event === 'SIGNED_IN') {
+              closeAuth();
+            }
+            renderCurrentTab();
+          } catch (err) {
+            console.warn('[KayaMundi] Erro ao sincronizar sessão:', err);
+          }
+        }, 0);
       } else if (event === 'SIGNED_OUT') {
         state.profile = null;
         state.favorites = new Set();

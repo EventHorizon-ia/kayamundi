@@ -95,3 +95,38 @@ create policy "Usuário edita apenas seu próprio perfil"
   to authenticated
   using (auth.uid() = id)
   with check (auth.uid() = id);
+
+-- 5. Tabela de destinos favoritos dos clientes
+create table if not exists public.favorites (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  destination_id text not null,
+  created_at timestamptz not null default now(),
+  constraint favorites_user_destination_unique unique (user_id, destination_id)
+);
+
+comment on table public.favorites is 'Destinos favoritos salvos por cada cliente Kaya Mundi.';
+
+alter table public.favorites enable row level security;
+
+drop policy if exists "Usuário consulta apenas seus próprios favoritos" on public.favorites;
+drop policy if exists "Usuário insere apenas seus próprios favoritos" on public.favorites;
+drop policy if exists "Usuário exclui apenas seus próprios favoritos" on public.favorites;
+
+create policy "Usuário consulta apenas seus próprios favoritos"
+  on public.favorites
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+create policy "Usuário insere apenas seus próprios favoritos"
+  on public.favorites
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+create policy "Usuário exclui apenas seus próprios favoritos"
+  on public.favorites
+  for delete
+  to authenticated
+  using (auth.uid() = user_id);
