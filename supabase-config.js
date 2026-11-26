@@ -8,7 +8,7 @@
  */
 window.KAYA_SUPABASE_CONFIG = {
   // Exemplo: 'https://seu-projeto.supabase.co'
-  url: '',
+  url: 'https://bcpexfuzvuhjzgeizahr.supabase.co',
   // Exemplo: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
-  anonKey: ''
+  anonKey: 'sb_publishable_MJ7hBHHwRDhRCxbtNa4Stg_pyRav7Bt'
 };
