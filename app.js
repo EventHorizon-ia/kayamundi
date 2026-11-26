@@ -1,0 +1,1639 @@
+(function () {
+  const { regions, styles, destinations, experiences, initialTrips } = window.KAYA_DATA;
+  const Auth = window.KayaAuth;
+
+  const PRIVATE_TABS = new Set(['trips', 'favorites', 'profile']);
+
+  const state = {
+    activeTab: 'home',
+    exploreQuery: '',
+    selectedRegion: 'Todos',
+    selectedStyle: null,
+    favorites: new Set(['lencois-maranhenses', 'kyoto-japao']),
+    myTrips: [...initialTrips],
+    activeDetailId: null,
+    session: null,
+    profile: null,
+    authView: 'welcome', // 'welcome' | 'login' | 'register' | 'recovery' | 'confirm'
+    authOpen: false,
+    authLoading: false,
+    authError: '',
+    authSuccess: '',
+    authPendingTab: null,
+    confirmEmail: '',
+    showPassword: {
+      login: false,
+      register: false,
+      registerConfirm: false
+    },
+    registerDraft: {
+      fullName: '',
+      email: '',
+      phone: '',
+      password: '',
+      confirmPassword: ''
+    },
+    loginDraft: {
+      email: '',
+      password: ''
+    }
+  };
+
+  const els = {
+    desktopStage: document.getElementById('desktopStage'),
+    toggleFrameBtn: document.getElementById('toggleFrameBtn'),
+    quickLencoisBtn: document.getElementById('quickLencoisBtn'),
+    screenContainer: document.getElementById('screenContainer'),
+    authOverlay: document.getElementById('authOverlay'),
+    detailOverlay: document.getElementById('detailOverlay'),
+    sheetBackdrop: document.getElementById('sheetBackdrop'),
+    bottomSheet: document.getElementById('bottomSheet'),
+    lightbox: document.getElementById('lightbox'),
+    toast: document.getElementById('toast'),
+    bottomNav: document.getElementById('bottomNav')
+  };
+
+  let toastTimer = null;
+
+  function showToast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      els.toast.classList.remove('is-visible');
+    }, 2600);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getDestById(id) {
+    return destinations.find((d) => d.id === id);
+  }
+
+  function getFirstName() {
+    const full = (state.profile && state.profile.full_name) || '';
+    const first = full.trim().split(/\s+/)[0];
+    return first || 'Viajante';
+  }
+
+  function getInitials(name) {
+    const parts = (name || 'KM').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function heartSvg(filled) {
+    return filled
+      ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8"><path d="M12 20.5s-7.5-4.7-9.2-9.2C1.6 8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.7 1.3-1.6 3-2.7 5-2.7 3.4 0 5.4 3.5 4.2 6.8-1.7 4.5-9.2 9.2-9.2 9.2Z"/></svg>`
+      : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20.5s-7.5-4.7-9.2-9.2C1.6 8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.7 1.3-1.6 3-2.7 5-2.7 3.4 0 5.4 3.5 4.2 6.8-1.7 4.5-9.2 9.2-9.2 9.2Z"/></svg>`;
+  }
+
+  function eyeSvg(visible) {
+    return visible
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  }
+
+  function checkPasswordRules(pw) {
+    return {
+      minLen: pw.length >= 8,
+      upper: /[A-Z]/.test(pw),
+      lower: /[a-z]/.test(pw),
+      number: /\d/.test(pw)
+    };
+  }
+
+  function openAuth(view = 'welcome', message = '') {
+    state.authView = view;
+    state.authError = message;
+    state.authSuccess = '';
+    state.authOpen = true;
+    renderAuth();
+    els.authOverlay.classList.add('is-open');
+    els.authOverlay.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeAuth() {
+    state.authOpen = false;
+    state.authError = '';
+    state.authSuccess = '';
+    els.authOverlay.classList.remove('is-open');
+    els.authOverlay.setAttribute('aria-hidden', 'true');
+  }
+
+  function requireAuth(pendingTab = null, reason = 'Faça login para acessar sua área exclusiva Kaya Mundi.') {
+    if (state.session) return true;
+    state.authPendingTab = pendingTab;
+    closeDetail();
+    openAuth('login', reason);
+    return false;
+  }
+
+  function toggleFavorite(id, event) {
+    if (event) event.stopPropagation();
+    const dest = getDestById(id);
+    if (state.favorites.has(id)) {
+      state.favorites.delete(id);
+      showToast(`${dest ? dest.name : 'Destino'} removido dos favoritos`);
+    } else {
+      state.favorites.add(id);
+      showToast(`${dest ? dest.name : 'Destino'} salvo nos favoritos`);
+    }
+    renderCurrentTab();
+    if (state.activeDetailId === id) {
+      renderDetail(id);
+    }
+  }
+
+  function setActiveTab(tab, options = {}) {
+    if (PRIVATE_TABS.has(tab) && !state.session) {
+      requireAuth(tab, 'Entre na sua conta para visualizar suas viagens, favoritos e perfil.');
+      return;
+    }
+
+    state.activeTab = tab;
+    if (options.region) state.selectedRegion = options.region;
+    if (options.style !== undefined) state.selectedStyle = options.style;
+
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.tab === tab);
+    });
+
+    renderCurrentTab();
+    els.screenContainer.scrollTop = 0;
+
+    if (options.focusSearch) {
+      setTimeout(() => {
+        const input = document.getElementById('exploreSearchInput');
+        if (input) input.focus();
+      }, 60);
+    }
+  }
+
+  /* ==========================================================================
+     Authentication Views
+     ========================================================================== */
+  function renderConfigWarning() {
+    if (Auth.isConfigured()) return '';
+    return `
+      <div class="auth-banner auth-banner--warn">
+        <strong>Supabase não conectado:</strong> insira sua <code>url</code> e <code>anonKey</code> públicas em <code>supabase-config.js</code> e execute <code>supabase-schema.sql</code> para ativar cadastro e login reais.
+      </div>
+    `;
+  }
+
+  function renderAuthWelcome() {
+    return `
+      <section class="auth-welcome">
+        <div class="auth-welcome-bg">
+          <img src="images/lencois.jpg" alt="Lençóis Maranhenses — Kaya Mundi" />
+        </div>
+        <div class="auth-welcome-scrim"></div>
+
+        <div class="auth-welcome-top">
+          <div class="auth-brand-row">
+            <div class="auth-brand-pill">
+              <div class="auth-brand-mark" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 3a14 14 0 0 0 0 18"/>
+                  <path d="M12 3a14 14 0 0 1 0 18"/>
+                  <path d="M3.5 12h17"/>
+                </svg>
+              </div>
+              <div>
+                <div class="brand-name" style="color: #FAF8F4;">Kaya Mundi</div>
+                <span class="brand-tag" style="color: #E2A98E;">Viagens sob medida</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-welcome-bottom">
+          <h2 class="auth-welcome-quote">O mundo tem experiências esperando por você.</h2>
+          <p class="auth-welcome-sub">
+            Curadoria autoral, roteiros desenhados no seu tempo e atendimento consultivo em cada etapa da jornada.
+          </p>
+          <div class="auth-cta-stack">
+            <button class="btn-auth-light" type="button" data-auth-nav="login">Entrar</button>
+            <button class="btn-auth-ghost" type="button" data-auth-nav="register">Criar minha conta</button>
+            <button class="auth-skip-btn" type="button" data-auth-action="browse-public">
+              Explorar vitrine de destinos
+            </button>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderAuthLogin() {
+    return `
+      <section class="auth-form-screen">
+        <div class="auth-nav-row">
+          <button class="auth-back-btn" type="button" aria-label="Voltar" data-auth-nav="welcome">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span class="brand-tag" style="margin-top: 0;">Kaya Mundi</span>
+        </div>
+
+        <div class="auth-kicker">Bem-vindo de volta</div>
+        <h2 class="auth-title">Entrar na sua conta</h2>
+        <p class="auth-subtitle">Acesse seus roteiros em curadoria, favoritos e perfil de viajante.</p>
+
+        ${renderConfigWarning()}
+        ${state.authError ? `<div class="auth-banner auth-banner--error">${escapeHtml(state.authError)}</div>` : ''}
+        ${state.authSuccess ? `<div class="auth-banner auth-banner--success">${escapeHtml(state.authSuccess)}</div>` : ''}
+
+        <form id="loginForm" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">E-mail</label>
+            <input
+              class="form-control"
+              id="loginEmail"
+              type="email"
+              autocomplete="email"
+              placeholder="voce@exemplo.com"
+              value="${escapeHtml(state.loginDraft.email)}"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Senha</label>
+            <div class="input-wrap">
+              <input
+                class="form-control"
+                id="loginPassword"
+                type="${state.showPassword.login ? 'text' : 'password'}"
+                autocomplete="current-password"
+                placeholder="Sua senha"
+                value="${escapeHtml(state.loginDraft.password)}"
+                required
+              />
+              <button class="eye-btn" type="button" aria-label="Mostrar senha" data-toggle-pw="login">
+                ${eyeSvg(state.showPassword.login)}
+              </button>
+            </div>
+          </div>
+
+          <div class="auth-link-row">
+            <button class="auth-text-link" type="button" data-auth-nav="recovery">Esqueci minha senha</button>
+          </div>
+
+          <button class="btn-reserve" style="width: 100%;" type="submit" ${state.authLoading ? 'disabled' : ''}>
+            ${state.authLoading ? '<span class="btn-spinner"></span>Entrando...' : 'Entrar'}
+          </button>
+        </form>
+
+        <div class="auth-footer-switch">
+          Ainda não tem conta?
+          <button class="auth-text-link" type="button" data-auth-nav="register">Criar minha conta</button>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderAuthRegister() {
+    const pw = state.registerDraft.password;
+    const rules = checkPasswordRules(pw);
+
+    return `
+      <section class="auth-form-screen">
+        <div class="auth-nav-row">
+          <button class="auth-back-btn" type="button" aria-label="Voltar" data-auth-nav="welcome">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span class="brand-tag" style="margin-top: 0;">Kaya Mundi</span>
+        </div>
+
+        <div class="auth-kicker">Novo viajante</div>
+        <h2 class="auth-title">Criar minha conta</h2>
+        <p class="auth-subtitle">Personalize sua experiência e receba propostas desenhadas para o seu perfil.</p>
+
+        ${renderConfigWarning()}
+        ${state.authError ? `<div class="auth-banner auth-banner--error">${escapeHtml(state.authError)}</div>` : ''}
+
+        <form id="registerForm" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="regName">Nome completo</label>
+            <input
+              class="form-control"
+              id="regName"
+              type="text"
+              autocomplete="name"
+              placeholder="Ex.: Camila Mendes"
+              value="${escapeHtml(state.registerDraft.fullName)}"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regEmail">E-mail</label>
+            <input
+              class="form-control"
+              id="regEmail"
+              type="email"
+              autocomplete="email"
+              placeholder="camila@exemplo.com"
+              value="${escapeHtml(state.registerDraft.email)}"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regPhone">Telefone</label>
+            <input
+              class="form-control"
+              id="regPhone"
+              type="tel"
+              autocomplete="tel"
+              placeholder="(11) 99999-9999"
+              value="${escapeHtml(state.registerDraft.phone)}"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regPassword">Senha</label>
+            <div class="input-wrap">
+              <input
+                class="form-control"
+                id="regPassword"
+                type="${state.showPassword.register ? 'text' : 'password'}"
+                autocomplete="new-password"
+                placeholder="Crie uma senha segura"
+                value="${escapeHtml(pw)}"
+                required
+              />
+              <button class="eye-btn" type="button" aria-label="Mostrar senha" data-toggle-pw="register">
+                ${eyeSvg(state.showPassword.register)}
+              </button>
+            </div>
+            <div class="pw-rules" id="pwRulesBox">
+              <span class="pw-rule ${rules.minLen ? 'is-ok' : ''}" data-rule="minLen">• 8+ caracteres</span>
+              <span class="pw-rule ${rules.upper ? 'is-ok' : ''}" data-rule="upper">• 1 letra maiúscula</span>
+              <span class="pw-rule ${rules.lower ? 'is-ok' : ''}" data-rule="lower">• 1 letra minúscula</span>
+              <span class="pw-rule ${rules.number ? 'is-ok' : ''}" data-rule="number">• 1 número</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regConfirm">Confirmar senha</label>
+            <div class="input-wrap">
+              <input
+                class="form-control"
+                id="regConfirm"
+                type="${state.showPassword.registerConfirm ? 'text' : 'password'}"
+                autocomplete="new-password"
+                placeholder="Repita sua senha"
+                value="${escapeHtml(state.registerDraft.confirmPassword)}"
+                required
+              />
+              <button class="eye-btn" type="button" aria-label="Mostrar confirmação de senha" data-toggle-pw="registerConfirm">
+                ${eyeSvg(state.showPassword.registerConfirm)}
+              </button>
+            </div>
+          </div>
+
+          <button class="btn-reserve" style="width: 100%; margin-top: 6px;" type="submit" ${state.authLoading ? 'disabled' : ''}>
+            ${state.authLoading ? '<span class="btn-spinner"></span>Criando conta...' : 'Criar minha conta'}
+          </button>
+        </form>
+
+        <div class="auth-footer-switch">
+          Já possui uma conta?
+          <button class="auth-text-link" type="button" data-auth-nav="login">Entrar</button>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderAuthRecovery() {
+    return `
+      <section class="auth-form-screen">
+        <div class="auth-nav-row">
+          <button class="auth-back-btn" type="button" aria-label="Voltar para login" data-auth-nav="login">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span class="brand-tag" style="margin-top: 0;">Kaya Mundi</span>
+        </div>
+
+        <div class="auth-kicker">Recuperação de acesso</div>
+        <h2 class="auth-title">Redefinir senha</h2>
+        <p class="auth-subtitle">
+          Informe o e-mail cadastrado e enviaremos um link seguro para você criar uma nova senha.
+        </p>
+
+        ${renderConfigWarning()}
+        ${state.authError ? `<div class="auth-banner auth-banner--error">${escapeHtml(state.authError)}</div>` : ''}
+        ${state.authSuccess ? `<div class="auth-banner auth-banner--success">${escapeHtml(state.authSuccess)}</div>` : ''}
+
+        <form id="recoveryForm" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="recoveryEmail">E-mail cadastrado</label>
+            <input
+              class="form-control"
+              id="recoveryEmail"
+              type="email"
+              autocomplete="email"
+              placeholder="voce@exemplo.com"
+              value="${escapeHtml(state.loginDraft.email)}"
+              required
+            />
+          </div>
+
+          <button class="btn-reserve" style="width: 100%; margin-top: 6px;" type="submit" ${state.authLoading ? 'disabled' : ''}>
+            ${state.authLoading ? '<span class="btn-spinner"></span>Enviando link...' : 'Enviar link de recuperação'}
+          </button>
+        </form>
+      </section>
+    `;
+  }
+
+  function renderAuthConfirm() {
+    return `
+      <section class="auth-form-screen" style="justify-content: center; text-align: center;">
+        <div style="width: 62px; height: 62px; border-radius: 50%; background: var(--accent-terra-soft); color: var(--accent-terra); display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 18px;">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+        </div>
+        <div class="auth-kicker">Confirme seu e-mail</div>
+        <h2 class="auth-title">Verifique sua caixa de entrada</h2>
+        <p class="auth-subtitle">
+          Enviamos um link de confirmação para <strong>${escapeHtml(state.confirmEmail)}</strong>. Após confirmar, você poderá entrar e acessar sua área exclusiva.
+        </p>
+        <button class="btn-reserve" style="width: 100%; margin-bottom: 12px;" type="button" data-auth-nav="login">
+          Ir para o login
+        </button>
+        <button class="btn-outline-dark" type="button" data-auth-nav="welcome">
+          Voltar ao início
+        </button>
+      </section>
+    `;
+  }
+
+  function renderAuth() {
+    const views = {
+      welcome: renderAuthWelcome,
+      login: renderAuthLogin,
+      register: renderAuthRegister,
+      recovery: renderAuthRecovery,
+      confirm: renderAuthConfirm
+    };
+    els.authOverlay.innerHTML = (views[state.authView] || renderAuthWelcome)();
+    bindAuthEvents();
+  }
+
+  function bindAuthEvents() {
+    els.authOverlay.querySelectorAll('[data-auth-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.authError = '';
+        state.authSuccess = '';
+        state.authView = btn.dataset.authNav;
+        renderAuth();
+      });
+    });
+
+    els.authOverlay.querySelectorAll('[data-auth-action="browse-public"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeAuth();
+        setActiveTab('home');
+      });
+    });
+
+    els.authOverlay.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.togglePw;
+        if (key === 'login') {
+          state.loginDraft.email = document.getElementById('loginEmail')?.value || '';
+          state.loginDraft.password = document.getElementById('loginPassword')?.value || '';
+        } else {
+          state.registerDraft.fullName = document.getElementById('regName')?.value || '';
+          state.registerDraft.email = document.getElementById('regEmail')?.value || '';
+          state.registerDraft.phone = document.getElementById('regPhone')?.value || '';
+          state.registerDraft.password = document.getElementById('regPassword')?.value || '';
+          state.registerDraft.confirmPassword = document.getElementById('regConfirm')?.value || '';
+        }
+        state.showPassword[key] = !state.showPassword[key];
+        renderAuth();
+      });
+    });
+
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        state.loginDraft = { email, password };
+
+        if (!email || !isValidEmail(email)) {
+          state.authError = 'Informe um e-mail válido.';
+          renderAuth();
+          return;
+        }
+        if (!password) {
+          state.authError = 'Informe sua senha para entrar.';
+          renderAuth();
+          return;
+        }
+
+        state.authLoading = true;
+        state.authError = '';
+        renderAuth();
+
+        try {
+          const data = await Auth.signIn({ email, password });
+          state.session = data.session;
+          state.profile = await Auth.getProfile(data.user);
+          state.authLoading = false;
+          closeAuth();
+          const targetTab = state.authPendingTab || 'home';
+          state.authPendingTab = null;
+          setActiveTab(targetTab);
+          showToast(`Bem-vindo(a), ${getFirstName()}!`);
+        } catch (err) {
+          state.authLoading = false;
+          state.authError = err.message;
+          renderAuth();
+        }
+      });
+    }
+
+    const regPasswordInput = document.getElementById('regPassword');
+    if (regPasswordInput) {
+      regPasswordInput.addEventListener('input', (e) => {
+        const rules = checkPasswordRules(e.target.value);
+        Object.entries(rules).forEach(([key, ok]) => {
+          const el = els.authOverlay.querySelector(`[data-rule="${key}"]`);
+          if (el) el.classList.toggle('is-ok', ok);
+        });
+      });
+    }
+
+    const registerForm = document.getElementById('registerForm');
+    if (registerForm) {
+      registerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fullName = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value.trim();
+        const phone = document.getElementById('regPhone').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const confirmPassword = document.getElementById('regConfirm').value;
+
+        state.registerDraft = { fullName, email, phone, password, confirmPassword };
+
+        if (fullName.length < 3) {
+          state.authError = 'Informe seu nome completo.';
+          renderAuth();
+          return;
+        }
+        if (!isValidEmail(email)) {
+          state.authError = 'Informe um endereço de e-mail válido.';
+          renderAuth();
+          return;
+        }
+        if (phone.replace(/\D/g, '').length < 10) {
+          state.authError = 'Informe um telefone válido com DDD.';
+          renderAuth();
+          return;
+        }
+
+        const rules = checkPasswordRules(password);
+        if (!rules.minLen || !rules.upper || !rules.lower || !rules.number) {
+          state.authError = 'A senha deve ter no mínimo 8 caracteres, incluindo maiúscula, minúscula e número.';
+          renderAuth();
+          return;
+        }
+        if (password !== confirmPassword) {
+          state.authError = 'As senhas informadas não conferem.';
+          renderAuth();
+          return;
+        }
+
+        state.authLoading = true;
+        state.authError = '';
+        renderAuth();
+
+        try {
+          const result = await Auth.signUp({ fullName, email, phone, password });
+          state.authLoading = false;
+
+          if (result.needsEmailConfirmation) {
+            state.confirmEmail = email;
+            state.authView = 'confirm';
+            renderAuth();
+          } else if (result.session) {
+            state.session = result.session;
+            state.profile = await Auth.getProfile(result.user);
+            closeAuth();
+            setActiveTab('home');
+            showToast(`Conta criada com sucesso, ${getFirstName()}!`);
+          }
+        } catch (err) {
+          state.authLoading = false;
+          state.authError = err.message;
+          renderAuth();
+        }
+      });
+    }
+
+    const recoveryForm = document.getElementById('recoveryForm');
+    if (recoveryForm) {
+      recoveryForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('recoveryEmail').value.trim();
+        state.loginDraft.email = email;
+
+        if (!isValidEmail(email)) {
+          state.authError = 'Informe um e-mail válido para recuperação.';
+          renderAuth();
+          return;
+        }
+
+        state.authLoading = true;
+        state.authError = '';
+        state.authSuccess = '';
+        renderAuth();
+
+        try {
+          await Auth.resetPassword(email);
+          state.authLoading = false;
+          state.authSuccess = 'Link de redefinição enviado! Verifique sua caixa de entrada e spam.';
+          renderAuth();
+        } catch (err) {
+          state.authLoading = false;
+          state.authError = err.message;
+          renderAuth();
+        }
+      });
+    }
+  }
+
+  /* ==========================================================================
+     Main App Screens (Preserved Visual Identity & Features)
+     ========================================================================== */
+  function renderHome() {
+    const featured = destinations.filter((d) => d.featured);
+    const authorial = destinations.filter((d) => d.authorial).slice(0, 3);
+    const greetingName = state.session ? getFirstName() : 'Viajante';
+
+    return `
+      <header class="brand-header">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a14 14 0 0 0 0 18"/>
+              <path d="M12 3a14 14 0 0 1 0 18"/>
+              <path d="M3.5 12h17"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Kaya Mundi</div>
+            <span class="brand-tag">Viagens sob medida</span>
+          </div>
+        </div>
+        <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
+          ${
+            state.session
+              ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
+              : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
+          }
+        </button>
+      </header>
+
+      <section class="welcome-block">
+        <p class="welcome-eyebrow">Boa tarde, ${escapeHtml(greetingName)}</p>
+        <h2 class="welcome-headline">Jornadas desenhadas para o seu <em>ritmo</em> de descobrir o mundo.</h2>
+      </section>
+
+      <button class="search-trigger" type="button" data-action="go-search">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/></svg>
+        <div class="search-trigger-text">
+          <span class="search-trigger-title">Para onde você quer viajar?</span>
+          <span class="search-trigger-sub">Destinos, expedições autorais ou experiências</span>
+        </div>
+      </button>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h3 class="section-title">Destinos em destaque</h3>
+          <button class="section-link" type="button" data-action="go-explore">
+            Explorar
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+        <div class="h-scroll">
+          ${featured
+            .map((d) => {
+              const isFav = state.favorites.has(d.id);
+              return `
+                <article class="hero-card" data-open-detail="${d.id}">
+                  <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
+                  <div class="hero-card-scrim"></div>
+                  <div class="hero-card-top">
+                    <span class="pill-glass">${d.badge}</span>
+                    <button class="fav-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Favoritar ${d.name}" data-fav="${d.id}">
+                      ${heartSvg(isFav)}
+                    </button>
+                  </div>
+                  <div class="hero-card-body">
+                    <div class="hero-card-region">${d.country}</div>
+                    <h4 class="hero-card-title">${d.name}</h4>
+                    <div class="hero-card-meta">
+                      <span>${d.days}</span>
+                      <span>A partir de ${d.priceFrom}</span>
+                    </div>
+                  </div>
+                </article>
+              `;
+            })
+            .join('')}
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h3 class="section-title">Viagens autorais</h3>
+          <button class="section-link" type="button" data-action="go-explore">Ver todas</button>
+        </div>
+        <div class="authorial-stack">
+          ${authorial
+            .map(
+              (d) => `
+              <article class="authorial-card" data-open-detail="${d.id}">
+                <div class="authorial-media">
+                  <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
+                  <span class="authorial-badge">${d.badge}</span>
+                </div>
+                <div class="authorial-body">
+                  <div class="authorial-title-row">
+                    <h4 class="authorial-title">${d.name}</h4>
+                    <span class="authorial-price">${d.priceFrom}</span>
+                  </div>
+                  <p class="authorial-desc">${d.shortDesc}</p>
+                  <div class="authorial-footer">
+                    <span>${d.days}</span>
+                    <span>Melhor época: ${d.bestPeriod}</span>
+                  </div>
+                </div>
+              </article>
+            `
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h3 class="section-title">Experiências recomendadas</h3>
+        </div>
+        <div class="h-scroll">
+          ${experiences
+            .map(
+              (exp) => `
+              <article class="exp-card" data-open-detail="${exp.destId}">
+                <div class="exp-media">
+                  <img src="${exp.image}" alt="${exp.title}" loading="lazy" />
+                </div>
+                <div class="exp-body">
+                  <div class="exp-kicker">${exp.kicker}</div>
+                  <h4 class="exp-title">${exp.title}</h4>
+                  <p class="exp-sub">${exp.sub}</p>
+                </div>
+              </article>
+            `
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="inspiration-card">
+          <div class="inspiration-kicker">Inspiração Kaya Mundi</div>
+          <p class="inspiration-quote">“Viajar bem é dar tempo ao lugar para revelar o que não está nos guias.”</p>
+          <p class="inspiration-text">
+            Nossa curadoria combina hospedagens intimistas, deslocamentos fluidos e encontros genuínos com a cultura local.
+          </p>
+          <button class="btn-primary-light" type="button" data-action="go-explore">
+            Explorar destinos pelo mundo
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <div class="screen-pad" style="padding-bottom: 12px;">
+        <button class="btn-outline-dark" type="button" data-action="go-explore">
+          Descobrir todos os roteiros
+        </button>
+      </div>
+    `;
+  }
+
+  function getFilteredDestinations() {
+    const q = state.exploreQuery.trim().toLowerCase();
+    return destinations.filter((d) => {
+      const matchRegion = state.selectedRegion === 'Todos' || d.region === state.selectedRegion;
+      const matchStyle = !state.selectedStyle || d.styles.includes(state.selectedStyle);
+      const matchQuery =
+        !q ||
+        d.name.toLowerCase().includes(q) ||
+        d.country.toLowerCase().includes(q) ||
+        d.region.toLowerCase().includes(q) ||
+        d.shortDesc.toLowerCase().includes(q) ||
+        d.styles.some((s) => s.toLowerCase().includes(q));
+      return matchRegion && matchStyle && matchQuery;
+    });
+  }
+
+  function renderExplore() {
+    const list = getFilteredDestinations();
+
+    return `
+      <header class="explore-header">
+        <h2 class="page-title">Explorar destinos</h2>
+        <p class="page-subtitle">Escolha uma região ou o clima da sua próxima viagem.</p>
+      </header>
+
+      <div class="search-input-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/></svg>
+        <input
+          id="exploreSearchInput"
+          type="text"
+          placeholder="Buscar destino, país ou experiência..."
+          value="${escapeHtml(state.exploreQuery)}"
+        />
+        ${state.exploreQuery ? `<button class="search-clear" type="button" data-action="clear-search">Limpar</button>` : ''}
+      </div>
+
+      <div class="filter-label">Regiões do mundo</div>
+      <div class="chip-row">
+        ${regions
+          .map(
+            (reg) => `
+            <button class="chip ${state.selectedRegion === reg ? 'is-active' : ''}" type="button" data-region="${reg}">
+              ${reg}
+            </button>
+          `
+          )
+          .join('')}
+      </div>
+
+      <div class="filter-label">Estilo de experiência</div>
+      <div class="chip-row">
+        ${styles
+          .map(
+            (st) => `
+            <button class="chip chip--soft ${state.selectedStyle === st ? 'is-active' : ''}" type="button" data-style="${st}">
+              ${st}
+            </button>
+          `
+          )
+          .join('')}
+      </div>
+
+      <div class="results-meta">
+        <span>${list.length} ${list.length === 1 ? 'roteiro encontrado' : 'roteiros encontrados'}</span>
+        ${
+          state.selectedRegion !== 'Todos' || state.selectedStyle || state.exploreQuery
+            ? `<button class="section-link" type="button" data-action="reset-filters">Limpar filtros</button>`
+            : ''
+        }
+      </div>
+
+      ${
+        list.length
+          ? `<div class="explore-list">
+              ${list
+                .map((d) => {
+                  const isFav = state.favorites.has(d.id);
+                  return `
+                    <article class="explore-card" data-open-detail="${d.id}">
+                      <div class="explore-media">
+                        <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
+                        <div class="hero-card-top">
+                          <span class="pill-glass">${d.badge}</span>
+                          <button class="fav-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Favoritar ${d.name}" data-fav="${d.id}">
+                            ${heartSvg(isFav)}
+                          </button>
+                        </div>
+                        <div class="explore-tags">
+                          ${d.styles
+                            .slice(0, 2)
+                            .map((s) => `<span class="explore-tag">${s}</span>`)
+                            .join('')}
+                        </div>
+                      </div>
+                      <div class="explore-body">
+                        <div class="explore-top">
+                          <span class="explore-region">${d.region} · ${d.country}</span>
+                          <span class="explore-days">${d.days}</span>
+                        </div>
+                        <h3 class="explore-title">${d.name}</h3>
+                        <p class="explore-desc">${d.shortDesc}</p>
+                        <div class="explore-bottom">
+                          <span>A partir de ${d.priceFrom}</span>
+                          <span style="color: var(--accent-terra);">Ver roteiro →</span>
+                        </div>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join('')}
+            </div>`
+          : `<div class="empty-state">
+              <h3 class="empty-title">Nenhum roteiro com essa combinação</h3>
+              <p class="empty-desc">Experimente limpar os filtros ou falar com nossa equipe para criar uma viagem 100% sob medida.</p>
+              <button class="btn-outline-dark" type="button" data-action="reset-filters">Mostrar todos os destinos</button>
+            </div>`
+      }
+    `;
+  }
+
+  function renderTrips() {
+    return `
+      <header class="explore-header">
+        <h2 class="page-title">Minhas viagens</h2>
+        <p class="page-subtitle">Acompanhe seus roteiros em planejamento e solicitações.</p>
+      </header>
+
+      ${
+        state.myTrips.length
+          ? state.myTrips
+              .map((trip) => {
+                const dest = getDestById(trip.destId);
+                if (!dest) return '';
+                const isPending = trip.status === 'Solicitação enviada';
+                return `
+                  <article class="trip-status-card">
+                    <div class="trip-status-media">
+                      <img src="${dest.heroImage}" alt="${dest.name}" />
+                      <span class="status-pill ${isPending ? 'status-pill--pending' : ''}">${trip.status}</span>
+                    </div>
+                    <div class="trip-status-body">
+                      <div class="explore-region">${dest.country}</div>
+                      <h3 class="explore-title" style="margin-top: 4px;">${dest.name}</h3>
+                      <div class="trip-meta-grid">
+                        <div>
+                          <span class="trip-meta-label">Período</span>
+                          <strong>${escapeHtml(trip.dateRange)}</strong>
+                        </div>
+                        <div>
+                          <span class="trip-meta-label">Viajantes</span>
+                          <strong>${escapeHtml(trip.travelers)}</strong>
+                        </div>
+                        <div>
+                          <span class="trip-meta-label">Travel Designer</span>
+                          <strong>${escapeHtml(trip.designer)}</strong>
+                        </div>
+                        <div>
+                          <span class="trip-meta-label">Duração</span>
+                          <strong>${dest.days}</strong>
+                        </div>
+                      </div>
+                      <p class="explore-desc" style="margin-bottom: 14px;">${escapeHtml(trip.note)}</p>
+                      <button class="btn-outline-dark" type="button" data-open-detail="${dest.id}">
+                        Ver detalhes do roteiro
+                      </button>
+                    </div>
+                  </article>
+                `;
+              })
+              .join('')
+          : `<div class="empty-state">
+              <h3 class="empty-title">Nenhuma viagem ativa ainda</h3>
+              <p class="empty-desc">Explore nossas viagens autorais e solicite uma proposta personalizada.</p>
+              <button class="btn-outline-dark" type="button" data-action="go-explore">Explorar destinos</button>
+            </div>`
+      }
+    `;
+  }
+
+  function renderFavorites() {
+    const favList = destinations.filter((d) => state.favorites.has(d.id));
+
+    return `
+      <header class="explore-header">
+        <h2 class="page-title">Favoritos</h2>
+        <p class="page-subtitle">Sua coleção pessoal de destinos e inspirações Kaya Mundi.</p>
+      </header>
+
+      ${
+        favList.length
+          ? `<div class="explore-list">
+              ${favList
+                .map(
+                  (d) => `
+                  <article class="explore-card" data-open-detail="${d.id}">
+                    <div class="explore-media" style="height: 196px;">
+                      <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
+                      <div class="hero-card-top">
+                        <span class="pill-glass">${d.badge}</span>
+                        <button class="fav-btn is-fav" type="button" aria-label="Remover ${d.name}" data-fav="${d.id}">
+                          ${heartSvg(true)}
+                        </button>
+                      </div>
+                    </div>
+                    <div class="explore-body">
+                      <div class="explore-top">
+                        <span class="explore-region">${d.country}</span>
+                        <span class="explore-days">${d.days}</span>
+                      </div>
+                      <h3 class="explore-title">${d.name}</h3>
+                      <p class="explore-desc">${d.shortDesc}</p>
+                      <div class="explore-bottom">
+                        <span>A partir de ${d.priceFrom}</span>
+                        <span style="color: var(--accent-terra);">Abrir detalhes →</span>
+                      </div>
+                    </div>
+                  </article>
+                `
+                )
+                .join('')}
+            </div>`
+          : `<div class="empty-state">
+              <h3 class="empty-title">Seus favoritos estão vazios</h3>
+              <p class="empty-desc">Toque no coração em qualquer destino para salvar aqui suas próximas inspirações de viagem.</p>
+              <button class="btn-outline-dark" type="button" data-action="go-explore">Descobrir destinos</button>
+            </div>`
+      }
+    `;
+  }
+
+  function renderProfile() {
+    const p = state.profile || {
+      full_name: 'Viajante Kaya',
+      email: (state.session && state.session.user && state.session.user.email) || '',
+      phone: 'Não informado',
+      travel_pace: 'Contemplativo & Sem pressa',
+      accommodation_pref: 'Hotéis Boutique & Eco-lodges'
+    };
+
+    return `
+      <header class="explore-header">
+        <h2 class="page-title">Perfil</h2>
+        <p class="page-subtitle">Seus dados pessoais e atendimento consultivo.</p>
+      </header>
+
+      <section class="profile-hero">
+        <div class="avatar-circle">${escapeHtml(getInitials(p.full_name))}</div>
+        <div style="flex: 1; min-width: 0;">
+          <h3 class="profile-name">${escapeHtml(p.full_name)}</h3>
+          <span class="profile-tier">Viajante Kaya Privé</span>
+        </div>
+      </section>
+
+      <div class="filter-label">Dados da conta</div>
+      <div class="pref-list" style="margin-bottom: 18px;">
+        <div class="pref-item">
+          <span>Nome completo</span>
+          <span class="pref-val">${escapeHtml(p.full_name)}</span>
+        </div>
+        <div class="pref-item">
+          <span>E-mail</span>
+          <span class="pref-val">${escapeHtml(p.email)}</span>
+        </div>
+        <div class="pref-item">
+          <span>Telefone</span>
+          <span class="pref-val">${escapeHtml(p.phone || 'Não informado')}</span>
+        </div>
+      </div>
+
+      <div class="screen-pad" style="padding-top: 0; margin-bottom: 20px;">
+        <button class="btn-outline-dark" type="button" data-action="edit-profile">
+          Editar informações
+        </button>
+      </div>
+
+      <section class="concierge-card">
+        <div class="pillar-kicker">Sua Travel Designer</div>
+        <div class="pillar-title">Sofia Albuquerque</div>
+        <p class="pillar-desc" style="margin-bottom: 12px;">
+          Especialista em viagens autorais na América do Sul, África e Europa. Atendimento dedicado para ajustes de roteiro.
+        </p>
+        <button class="btn-outline-dark" type="button" data-action="concierge">
+          Enviar mensagem para Sofia
+        </button>
+      </section>
+
+      <div class="filter-label">Seu estilo de viagem</div>
+      <div class="pref-list">
+        <div class="pref-item">
+          <span>Ritmo preferido</span>
+          <span class="pref-val">${escapeHtml(p.travel_pace || 'Contemplativo & Sem pressa')}</span>
+        </div>
+        <div class="pref-item">
+          <span>Hospedagem</span>
+          <span class="pref-val">${escapeHtml(p.accommodation_pref || 'Hotéis Boutique & Eco-lodges')}</span>
+        </div>
+        <div class="pref-item">
+          <span>Favoritos salvos</span>
+          <span class="pref-val">${state.favorites.size} destinos</span>
+        </div>
+      </div>
+
+      <div class="screen-pad" style="padding-top: 0;">
+        <button class="btn-danger-outline" type="button" data-action="logout">
+          Sair da conta
+        </button>
+      </div>
+    `;
+  }
+
+  function renderCurrentTab() {
+    const renderers = {
+      home: renderHome,
+      explore: renderExplore,
+      trips: renderTrips,
+      favorites: renderFavorites,
+      profile: renderProfile
+    };
+    els.screenContainer.innerHTML = renderers[state.activeTab]();
+    bindScreenEvents();
+  }
+
+  function renderDetail(destId) {
+    const d = getDestById(destId);
+    if (!d) return;
+    state.activeDetailId = destId;
+    const isFav = state.favorites.has(d.id);
+
+    els.detailOverlay.innerHTML = `
+      <div class="detail-scroll">
+        <div class="detail-hero">
+          <img src="${d.heroImage}" alt="${d.name}" />
+          <div class="detail-hero-scrim"></div>
+          <div class="detail-topbar">
+            <button class="detail-circle-btn" type="button" aria-label="Voltar" data-action="close-detail">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button class="detail-circle-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Adicionar aos favoritos" data-detail-fav="${d.id}">
+              ${heartSvg(isFav)}
+            </button>
+          </div>
+          <div class="detail-hero-content">
+            <div class="detail-region">${d.region} · ${d.country}</div>
+            <h2 class="detail-title">${d.name}</h2>
+          </div>
+        </div>
+
+        <div class="detail-content">
+          <div class="detail-facts">
+            <div class="fact-box">
+              <span class="fact-label">Duração</span>
+              <span class="fact-val">${d.days}</span>
+            </div>
+            <div class="fact-box">
+              <span class="fact-label">Período ideal</span>
+              <span class="fact-val">${d.bestPeriod}</span>
+            </div>
+            <div class="fact-box">
+              <span class="fact-label">A partir de</span>
+              <span class="fact-val">${d.priceFrom}</span>
+            </div>
+          </div>
+
+          <section class="detail-section">
+            <h3 class="detail-section-title">A experiência</h3>
+            <p class="detail-prose">${d.experienceDesc}</p>
+          </section>
+
+          <section class="detail-section">
+            <h3 class="detail-section-title">O que está incluído</h3>
+            <div class="included-grid">
+              ${d.included
+                .map(
+                  (item) => `
+                  <div class="included-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>${item}</span>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <section class="detail-section">
+            <h3 class="detail-section-title">Curadoria da viagem</h3>
+            <div class="pillar-card">
+              <div class="pillar-kicker">Hospedagem</div>
+              <div class="pillar-title">${d.accommodation.title}</div>
+              <p class="pillar-desc">${d.accommodation.desc}</p>
+            </div>
+            <div class="pillar-card">
+              <div class="pillar-kicker">Transporte</div>
+              <div class="pillar-title">${d.transport.title}</div>
+              <p class="pillar-desc">${d.transport.desc}</p>
+            </div>
+            <div class="pillar-card">
+              <div class="pillar-kicker">Passeios</div>
+              <div class="pillar-title">${d.tours.title}</div>
+              <p class="pillar-desc">${d.tours.desc}</p>
+            </div>
+          </section>
+
+          <section class="detail-section">
+            <h3 class="detail-section-title">Roteiro dia a dia</h3>
+            <div class="itinerary-list">
+              ${d.itinerary
+                .map(
+                  (step, idx) => `
+                  <div class="day-card ${idx === 0 ? 'is-open' : ''}">
+                    <button class="day-head" type="button" data-toggle-day>
+                      <div>
+                        <span class="day-num">${step.day}</span>
+                        <span class="day-title">${step.title}</span>
+                      </div>
+                      <svg class="day-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="day-body">${step.desc}</div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <section class="detail-section">
+            <h3 class="detail-section-title">Galeria de fotos</h3>
+            <div class="gallery-row">
+              ${d.gallery
+                .map(
+                  (imgSrc) => `
+                  <div class="gallery-thumb" data-lightbox="${imgSrc}">
+                    <img src="${imgSrc}" alt="${d.name}" loading="lazy" />
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="detail-cta-bar">
+        <div>
+          <span class="cta-price-label">A partir de</span>
+          <span class="cta-price-val">${d.priceFrom}</span>
+        </div>
+        <button class="btn-reserve" type="button" data-open-reserve="${d.id}">
+          Solicitar reserva
+        </button>
+      </div>
+    `;
+
+    els.detailOverlay.classList.add('is-open');
+    els.detailOverlay.setAttribute('aria-hidden', 'false');
+    bindDetailEvents();
+  }
+
+  function closeDetail() {
+    els.detailOverlay.classList.remove('is-open');
+    els.detailOverlay.setAttribute('aria-hidden', 'true');
+    state.activeDetailId = null;
+  }
+
+  function openEditProfileSheet() {
+    if (!state.session || !state.profile) return;
+    const p = state.profile;
+
+    els.bottomSheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="explore-region" style="margin-bottom: 4px;">Dados do viajante</div>
+      <h3 class="detail-section-title" style="font-size: 26px; margin-bottom: 12px;">Editar informações</h3>
+      <form id="editProfileForm">
+        <div class="form-group">
+          <label class="form-label" for="editFullName">Nome completo</label>
+          <input class="form-control" id="editFullName" type="text" value="${escapeHtml(p.full_name)}" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editPhone">Telefone</label>
+          <input class="form-control" id="editPhone" type="tel" value="${escapeHtml(p.phone || '')}" placeholder="(11) 99999-9999" required />
+        </div>
+        <div id="editProfileError" class="auth-banner auth-banner--error" style="display: none;"></div>
+        <button class="btn-reserve" style="width: 100%; margin-top: 4px;" type="submit" id="saveProfileBtn">
+          Salvar alterações
+        </button>
+      </form>
+    `;
+
+    els.sheetBackdrop.classList.add('is-open');
+    els.sheetBackdrop.setAttribute('aria-hidden', 'false');
+
+    document.getElementById('editProfileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById('editFullName').value.trim();
+      const phone = document.getElementById('editPhone').value.trim();
+      const errEl = document.getElementById('editProfileError');
+      const saveBtn = document.getElementById('saveProfileBtn');
+
+      if (fullName.length < 3) {
+        errEl.textContent = 'Informe seu nome completo.';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<span class="btn-spinner"></span>Salvando...';
+      errEl.style.display = 'none';
+
+      try {
+        state.profile = await Auth.updateProfile(state.session.user.id, { fullName, phone });
+        closeSheet();
+        renderCurrentTab();
+        showToast('Perfil atualizado com sucesso');
+      } catch (err) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Salvar alterações';
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      }
+    });
+  }
+
+  function openReserveSheet(destId) {
+    if (!requireAuth(null, 'Entre na sua conta para solicitar uma reserva personalizada.')) {
+      return;
+    }
+
+    const d = getDestById(destId);
+    if (!d) return;
+
+    els.bottomSheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="explore-region" style="margin-bottom: 4px;">Solicitação personalizada</div>
+      <h3 class="detail-section-title" style="font-size: 26px; margin-bottom: 6px;">${d.name}</h3>
+      <p class="detail-prose" style="margin-bottom: 16px;">
+        Nossa equipe de Travel Designers prepara sua proposta sob medida em até 24 horas úteis, sem compromisso.
+      </p>
+      <form id="reserveForm">
+        <div class="form-group">
+          <label class="form-label" for="resMonth">Período desejado</label>
+          <input class="form-control" id="resMonth" type="text" value="${d.bestPeriod.split(' ')[0]} / 2027" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="resGuests">Número de viajantes</label>
+          <select class="form-control" id="resGuests">
+            <option value="2 viajantes">2 viajantes (Casal / Dupla)</option>
+            <option value="1 viajante">1 viajante (Solo)</option>
+            <option value="4 viajantes">4 viajantes (Família / Amigos)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="resNotes">Preferências ou pedidos especiais</label>
+          <textarea class="form-control" id="resNotes" rows="2" placeholder="Ex.: comemoração especial, ritmo mais tranquilo, hotel boutique..."></textarea>
+        </div>
+        <button class="btn-reserve" style="width: 100%; margin-top: 4px;" type="submit">
+          Enviar solicitação de reserva
+        </button>
+      </form>
+    `;
+
+    els.sheetBackdrop.classList.add('is-open');
+    els.sheetBackdrop.setAttribute('aria-hidden', 'false');
+
+    document.getElementById('reserveForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const dateRange = document.getElementById('resMonth').value.trim() || d.bestPeriod;
+      const travelers = document.getElementById('resGuests').value;
+      const note =
+        document.getElementById('resNotes').value.trim() ||
+        'Proposta em elaboração pela curadoria Kaya Mundi.';
+
+      state.myTrips.unshift({
+        id: 'trip-' + Date.now(),
+        destId: d.id,
+        status: 'Solicitação enviada',
+        dateRange,
+        travelers,
+        designer: 'Sofia Albuquerque',
+        note
+      });
+
+      els.bottomSheet.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div style="text-align: center; padding: 12px 4px 8px;">
+          <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--accent-terra-soft); color: var(--accent-terra); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <h3 class="detail-section-title" style="font-size: 26px;">Solicitação recebida</h3>
+          <p class="detail-prose" style="margin-bottom: 18px;">
+            Sua intenção de viagem para <strong>${d.name}</strong> já aparece em <strong>Minhas viagens</strong>. Sofia entrará em contato em breve.
+          </p>
+          <button class="btn-reserve" style="width: 100%;" type="button" id="goTripsAfterReserve">
+            Ver em Minhas viagens
+          </button>
+        </div>
+      `;
+
+      document.getElementById('goTripsAfterReserve').addEventListener('click', () => {
+        closeSheet();
+        closeDetail();
+        setActiveTab('trips');
+      });
+    });
+  }
+
+  function closeSheet() {
+    els.sheetBackdrop.classList.remove('is-open');
+    els.sheetBackdrop.setAttribute('aria-hidden', 'true');
+  }
+
+  function bindScreenEvents() {
+    els.screenContainer.querySelectorAll('[data-open-detail]').forEach((el) => {
+      el.addEventListener('click', () => renderDetail(el.dataset.openDetail));
+    });
+
+    els.screenContainer.querySelectorAll('[data-fav]').forEach((btn) => {
+      btn.addEventListener('click', (e) => toggleFavorite(btn.dataset.fav, e));
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="go-search"]').forEach((btn) => {
+      btn.addEventListener('click', () => setActiveTab('explore', { focusSearch: true }));
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="go-explore"]').forEach((btn) => {
+      btn.addEventListener('click', () => setActiveTab('explore'));
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="concierge"]').forEach((btn) => {
+      btn.addEventListener('click', () => showToast('Concierge Kaya Mundi disponível via WhatsApp Privé'));
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="open-auth"]').forEach((btn) => {
+      btn.addEventListener('click', () => openAuth('welcome'));
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="edit-profile"]').forEach((btn) => {
+      btn.addEventListener('click', openEditProfileSheet);
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="logout"]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await Auth.signOut();
+          state.session = null;
+          state.profile = null;
+          state.activeTab = 'home';
+          document.querySelectorAll('.nav-item').forEach((nav) => {
+            nav.classList.toggle('is-active', nav.dataset.tab === 'home');
+          });
+          renderCurrentTab();
+          openAuth('welcome');
+          showToast('Você saiu da sua conta.');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    });
+
+    els.screenContainer.querySelectorAll('[data-region]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.selectedRegion = chip.dataset.region;
+        renderCurrentTab();
+      });
+    });
+
+    els.screenContainer.querySelectorAll('[data-style]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.selectedStyle = state.selectedStyle === chip.dataset.style ? null : chip.dataset.style;
+        renderCurrentTab();
+      });
+    });
+
+    const searchInput = document.getElementById('exploreSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        const pos = e.target.selectionStart;
+        state.exploreQuery = e.target.value;
+        renderCurrentTab();
+        const restored = document.getElementById('exploreSearchInput');
+        if (restored) {
+          restored.focus();
+          restored.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    const clearBtn = els.screenContainer.querySelector('[data-action="clear-search"]');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        state.exploreQuery = '';
+        renderCurrentTab();
+      });
+    }
+
+    const resetBtn = els.screenContainer.querySelector('[data-action="reset-filters"]');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        state.exploreQuery = '';
+        state.selectedRegion = 'Todos';
+        state.selectedStyle = null;
+        renderCurrentTab();
+      });
+    }
+  }
+
+  function bindDetailEvents() {
+    const closeBtn = els.detailOverlay.querySelector('[data-action="close-detail"]');
+    if (closeBtn) closeBtn.addEventListener('click', closeDetail);
+
+    const favBtn = els.detailOverlay.querySelector('[data-detail-fav]');
+    if (favBtn) {
+      favBtn.addEventListener('click', (e) => toggleFavorite(favBtn.dataset.detailFav, e));
+    }
+
+    els.detailOverlay.querySelectorAll('[data-toggle-day]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.closest('.day-card').classList.toggle('is-open');
+      });
+    });
+
+    els.detailOverlay.querySelectorAll('[data-lightbox]').forEach((thumb) => {
+      thumb.addEventListener('click', () => {
+        els.lightbox.innerHTML = `
+          <button class="lightbox-close" type="button" aria-label="Fechar foto">✕</button>
+          <img src="${thumb.dataset.lightbox}" alt="Galeria Kaya Mundi" />
+        `;
+        els.lightbox.classList.add('is-open');
+        els.lightbox.querySelector('.lightbox-close').addEventListener('click', () => {
+          els.lightbox.classList.remove('is-open');
+        });
+      });
+    });
+
+    const reserveBtn = els.detailOverlay.querySelector('[data-open-reserve]');
+    if (reserveBtn) {
+      reserveBtn.addEventListener('click', () => openReserveSheet(reserveBtn.dataset.openReserve));
+    }
+  }
+
+  els.bottomNav.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeDetail();
+      setActiveTab(btn.dataset.tab);
+    });
+  });
+
+  els.sheetBackdrop.addEventListener('click', (e) => {
+    if (e.target === els.sheetBackdrop) closeSheet();
+  });
+
+  els.lightbox.addEventListener('click', (e) => {
+    if (e.target === els.lightbox) els.lightbox.classList.remove('is-open');
+  });
+
+  if (els.toggleFrameBtn) {
+    els.toggleFrameBtn.addEventListener('click', () => {
+      els.desktopStage.classList.toggle('is-expanded');
+    });
+  }
+
+  if (els.quickLencoisBtn) {
+    els.quickLencoisBtn.addEventListener('click', () => {
+      closeAuth();
+      renderDetail('lencois-maranhenses');
+    });
+  }
+
+  async function initApp() {
+    renderCurrentTab();
+
+    const session = await Auth.getSession();
+    if (session) {
+      state.session = session;
+      state.profile = await Auth.getProfile(session.user);
+      closeAuth();
+      renderCurrentTab();
+    } else {
+      openAuth('welcome');
+    }
+
+    Auth.onAuthStateChange(async (event, nextSession) => {
+      state.session = nextSession || null;
+      if (nextSession && nextSession.user) {
+        state.profile = await Auth.getProfile(nextSession.user);
+        if (event === 'SIGNED_IN') {
+          closeAuth();
+          renderCurrentTab();
+        }
+      } else if (event === 'SIGNED_OUT') {
+        state.profile = null;
+        renderCurrentTab();
+      }
+    });
+  }
+
+  initApp();
+})();
