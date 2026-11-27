@@ -17,56 +17,44 @@ Each project is developed according to the client's needs, focusing on usability
 | **Josy Quinaia** | Institutional website for an advanced aesthetics professional. | [Visit Website](https://josy-quinaia.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/josy-quinaia-website) |
 | **Beatriz Scarlatti Beauty** | Website for a beauty and aesthetics business. | [Visit Website](https://beatriz-scarlatti-beatriz-scarlatti.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/beatriz-scarlatti) |
 | **Dona Lu** | Website for a homemade food and dessert business. | [Visit Website](https://dona-lu-website.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/dona-lu) |
-| **Kaya Mundi** | Travel platform with destination discovery, customer accounts, and personalized travel experiences. | [Visit Website](https://kayamundi.vercel.app/) | [GitHub](https://github.com/EventHorizon
+| **Kaya Mundi** | Travel platform with destination discovery, customer accounts, and personalized travel experiences. | [Visit Website](https://kayamundi.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/kayamundi) |
 
-Services
+## Services
 
-Institutional websites
+- Institutional websites
+- Landing pages
+- Business websites
+- Web applications
+- Professional portfolios
+- Responsive interfaces
+- Backend and database integration
+- Website maintenance and improvements
 
-Landing pages
-
-Business websites
-
-Web applications
-
-Professional portfolios
-
-Responsive interfaces
-
-Backend and database integration
-
-Website maintenance and improvements
-
-Technologies
+## Technologies
 
 The technologies used vary according to each project's requirements.
 
-Frontend: HTML5, CSS3, JavaScript
+- **Frontend:** HTML5, CSS3, JavaScript
+- **Backend:** Supabase, PostgreSQL, REST APIs
+- **Development:** Git, GitHub
+- **Deployment:** Vercel
 
-Backend: Supabase, PostgreSQL, REST APIs
-
-Development: Git, GitHub
-
-Deployment: Vercel
-
-Development Principles
+## Development Principles
 
 Our development process prioritizes:
 
-Responsive and accessible interfaces
+- Responsive and accessible interfaces
+- Clean and maintainable code
+- Consistent visual identity
+- Performance and usability
+- Solutions tailored to business requirements
 
-Clean and maintainable code
+## Organization
 
-Consistent visual identity
-
-Performance and usability
-
-Solutions tailored to business requirements
-
-Organization
-
-EventHorizon AI
+**EventHorizon AI**
 
 A collaborative development initiative building websites, applications, and digital products for businesses.
 
-EventHorizon AI — Building digital experiences for businesses.
+---
+
+**EventHorizon AI — Building digital experiences for businesses.**
