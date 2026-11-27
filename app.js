@@ -86,15 +86,26 @@
     state.catalogLoading = true;
     state.catalogError = '';
     try {
-      const { destinations, experiences } = await Auth.getCatalog();
-      if (destinations && destinations.length) {
-        state.destinations = destinations;
-        state.experiences = experiences || [];
-      } else {
-        const localData = window.KAYA_DATA || {};
-        state.destinations = Array.isArray(localData.destinations) ? localData.destinations : [];
-        state.experiences = Array.isArray(localData.experiences) ? localData.experiences : [];
+      // Sempre usa data.js como fonte de verdade (viagens, imagens, itinerários)
+      const localData = window.KAYA_DATA || {};
+      const localDests = Array.isArray(localData.destinations) ? localData.destinations : [];
+
+      // Tenta sobrescrever apenas os preços com o que foi editado no painel admin
+      try {
+        const { destinations: dbDests } = await Auth.getCatalog();
+        const priceMap = {};
+        (dbDests || []).forEach((d) => {
+          if (d.id && d.priceFrom) priceMap[d.id] = d.priceFrom;
+        });
+        state.destinations = localDests.map((d) => ({
+          ...d,
+          priceFrom: priceMap[d.id] || d.priceFrom
+        }));
+      } catch {
+        state.destinations = localDests;
       }
+
+      state.experiences = Array.isArray(localData.experiences) ? localData.experiences : [];
     } catch (err) {
       state.catalogError =
         (err && err.message) || 'Não foi possível carregar o catálogo de destinos.';
