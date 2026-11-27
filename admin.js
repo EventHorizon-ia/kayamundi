@@ -66,11 +66,28 @@
     ]);
 
     const errors = [];
+
     if (reqRes.status === 'fulfilled') state.requests = reqRes.value;
     else errors.push(reqRes.reason?.message || 'Erro ao carregar solicitações.');
 
-    if (destRes.status === 'fulfilled') state.destinations = destRes.value;
-    else errors.push(destRes.reason?.message || 'Erro ao carregar destinos.');
+    // Usa data.js como fonte canônica; sobrescreve apenas priceFrom com o editado no Supabase
+    const localDests = (window.KAYA_DATA && window.KAYA_DATA.destinations) || [];
+    if (localDests.length) {
+      const priceMap = {};
+      if (destRes.status === 'fulfilled') {
+        (destRes.value || []).forEach((d) => {
+          if (d.id && d.priceFrom) priceMap[d.id] = d.priceFrom;
+        });
+      }
+      state.destinations = localDests.map((d) => ({
+        ...d,
+        priceFrom: priceMap[d.id] || d.priceFrom
+      }));
+    } else if (destRes.status === 'fulfilled') {
+      state.destinations = destRes.value;
+    } else {
+      errors.push(destRes.reason?.message || 'Erro ao carregar destinos.');
+    }
 
     if (expRes.status === 'fulfilled') state.experiences = expRes.value;
     else errors.push(expRes.reason?.message || 'Erro ao carregar experiências.');
