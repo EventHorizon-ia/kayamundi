@@ -1002,6 +1002,10 @@
           Descobrir todos os roteiros
         </button>
       </div>
+
+      <p style="text-align: center; font-size: 11px; color: var(--ink-muted); letter-spacing: 0.04em; padding: 8px 22px 18px; margin: 0;">
+        App desenvolvido por <strong>EventHorizon</strong>
+      </p>
     `;
   }
 
@@ -1379,6 +1383,10 @@
           Sair da conta
         </button>
       </div>
+
+      <p style="text-align: center; font-size: 11px; color: var(--ink-muted); letter-spacing: 0.04em; padding: 0 22px 18px; margin: 0;">
+        App desenvolvido por <strong>EventHorizon</strong>
+      </p>
     `;
   }
 
