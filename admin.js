@@ -70,19 +70,42 @@
     if (reqRes.status === 'fulfilled') state.requests = reqRes.value;
     else errors.push(reqRes.reason?.message || 'Erro ao carregar solicitações.');
 
-    // Usa data.js como fonte canônica; sobrescreve apenas priceFrom com o editado no Supabase
+    // Converte data.js para o formato snake_case da tabela destinations do Supabase
     const localDests = (window.KAYA_DATA && window.KAYA_DATA.destinations) || [];
     if (localDests.length) {
-      const priceMap = {};
+      const dbMap = {};
       if (destRes.status === 'fulfilled') {
         (destRes.value || []).forEach((d) => {
-          if (d.id && d.priceFrom) priceMap[d.id] = d.priceFrom;
+          if (d.id) dbMap[d.id] = d;
         });
       }
-      state.destinations = localDests.map((d) => ({
-        ...d,
-        priceFrom: priceMap[d.id] || d.priceFrom
-      }));
+      state.destinations = localDests.map((d, idx) => {
+        const dbRow = dbMap[d.id] || {};
+        return {
+          id: d.id,
+          name: d.name,
+          country: d.country,
+          region: d.region,
+          featured: Boolean(d.featured),
+          authorial: Boolean(d.authorial),
+          badge: d.badge || 'Viagem Autoral',
+          days: d.days,
+          best_period: d.bestPeriod || '',
+          price_from: dbRow.price_from || d.priceFrom || '',
+          styles: Array.isArray(d.styles) ? d.styles : [],
+          short_desc: d.shortDesc || '',
+          hero_image: d.heroImage || '',
+          gallery: Array.isArray(d.gallery) ? d.gallery : [],
+          experience_desc: d.experienceDesc || '',
+          included: Array.isArray(d.included) ? d.included : [],
+          accommodation: d.accommodation || {},
+          transport: d.transport || {},
+          tours: d.tours || {},
+          itinerary: Array.isArray(d.itinerary) ? d.itinerary : [],
+          active: dbRow.active !== undefined ? Boolean(dbRow.active) : true,
+          sort_order: idx + 1
+        };
+      });
     } else if (destRes.status === 'fulfilled') {
       state.destinations = destRes.value;
     } else {
