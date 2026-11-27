@@ -1,5 +1,5 @@
 (function () {
-  const { regions, styles, destinations, experiences, initialTrips } = window.KAYA_DATA;
+  const { regions, styles } = window.KAYA_DATA;
   const Auth = window.KayaAuth;
 
   const PRIVATE_TABS = new Set(['trips', 'favorites', 'profile']);
@@ -9,11 +9,18 @@
     exploreQuery: '',
     selectedRegion: 'Todos',
     selectedStyle: null,
+    destinations: [],
+    experiences: [],
+    catalogLoading: true,
+    catalogError: '',
     favorites: new Set(),
-    myTrips: [...initialTrips],
+    favoritesError: '',
+    myTrips: [],
+    tripsError: '',
     activeDetailId: null,
     session: null,
     profile: null,
+    profileError: '',
     authView: 'welcome', // 'welcome' | 'login' | 'register' | 'recovery' | 'confirm'
     authOpen: false,
     authLoading: false,
@@ -73,7 +80,22 @@
   }
 
   function getDestById(id) {
-    return destinations.find((d) => d.id === id);
+    return state.destinations.find((d) => d.id === id);
+  }
+
+  async function loadCatalog() {
+    state.catalogLoading = true;
+    state.catalogError = '';
+    try {
+      const { destinations, experiences } = await Auth.getCatalog();
+      state.destinations = destinations;
+      state.experiences = experiences;
+    } catch (err) {
+      state.catalogError =
+        (err && err.message) || 'Não foi possível carregar o catálogo de destinos.';
+    } finally {
+      state.catalogLoading = false;
+    }
   }
 
   function getFirstName() {
@@ -86,6 +108,52 @@
     const parts = (name || 'KM').trim().split(/\s+/).filter(Boolean);
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  async function loadUserData(user) {
+    if (!user) {
+      state.profile = null;
+      state.profileError = '';
+      state.favorites = new Set();
+      state.favoritesError = '';
+      state.myTrips = [];
+      state.tripsError = '';
+      return;
+    }
+
+    const [profileRes, favRes, tripsRes] = await Promise.allSettled([
+      Auth.getProfile(user),
+      Auth.getFavorites(user.id),
+      Auth.getTripRequests(user.id)
+    ]);
+
+    if (profileRes.status === 'fulfilled') {
+      state.profile = profileRes.value;
+      state.profileError = '';
+    } else {
+      state.profile = null;
+      state.profileError =
+        (profileRes.reason && profileRes.reason.message) ||
+        'Não foi possível carregar seu perfil.';
+    }
+
+    if (favRes.status === 'fulfilled') {
+      state.favorites = new Set(favRes.value);
+      state.favoritesError = '';
+    } else {
+      state.favoritesError =
+        (favRes.reason && favRes.reason.message) ||
+        'Não foi possível carregar seus favoritos.';
+    }
+
+    if (tripsRes.status === 'fulfilled') {
+      state.myTrips = tripsRes.value;
+      state.tripsError = '';
+    } else {
+      state.tripsError =
+        (tripsRes.reason && tripsRes.reason.message) ||
+        'Não foi possível carregar suas solicitações de viagem.';
+    }
   }
 
   function heartSvg(filled) {
@@ -581,13 +649,17 @@
         try {
           const data = await Auth.signIn({ email, password });
           state.session = data.session;
-          state.profile = await Auth.getProfile(data.user);
+          await loadUserData(data.user);
           state.authLoading = false;
           closeAuth();
           const targetTab = state.authPendingTab || 'home';
           state.authPendingTab = null;
           setActiveTab(targetTab);
-          showToast(`Bem-vindo(a), ${getFirstName()}!`);
+          if (state.profileError) {
+            showToast('Login realizado, mas houve erro ao carregar seu perfil.');
+          } else {
+            showToast(`Bem-vindo(a), ${getFirstName()}!`);
+          }
         } catch (err) {
           state.authLoading = false;
           state.authError = err.message;
@@ -661,10 +733,14 @@
             renderAuth();
           } else if (result.session) {
             state.session = result.session;
-            state.profile = await Auth.getProfile(result.user);
+            await loadUserData(result.user);
             closeAuth();
             setActiveTab('home');
-            showToast(`Conta criada com sucesso, ${getFirstName()}!`);
+            if (state.profileError) {
+              showToast('Conta criada! Erro ao carregar perfil — tente recarregar na aba Perfil.');
+            } else {
+              showToast(`Conta criada com sucesso, ${getFirstName()}!`);
+            }
           }
         } catch (err) {
           state.authLoading = false;
@@ -710,8 +786,8 @@
      Main App Screens (Preserved Visual Identity & Features)
      ========================================================================== */
   function renderHome() {
-    const featured = destinations.filter((d) => d.featured);
-    const authorial = destinations.filter((d) => d.authorial).slice(0, 3);
+    const featured = state.destinations.filter((d) => d.featured);
+    const authorial = state.destinations.filter((d) => d.authorial).slice(0, 3);
     const greetingName = state.session ? getFirstName() : 'Viajante';
 
     return `
@@ -761,31 +837,40 @@
           </button>
         </div>
         <div class="h-scroll">
-          ${featured
-            .map((d) => {
-              const isFav = state.favorites.has(d.id);
-              return `
-                <article class="hero-card" data-open-detail="${d.id}">
-                  <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
-                  <div class="hero-card-scrim"></div>
-                  <div class="hero-card-top">
-                    <span class="pill-glass">${d.badge}</span>
-                    <button class="fav-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Favoritar ${d.name}" data-fav="${d.id}">
-                      ${heartSvg(isFav)}
-                    </button>
-                  </div>
-                  <div class="hero-card-body">
-                    <div class="hero-card-region">${d.country}</div>
-                    <h4 class="hero-card-title">${d.name}</h4>
-                    <div class="hero-card-meta">
-                      <span>${d.days}</span>
-                      <span>A partir de ${d.priceFrom}</span>
-                    </div>
-                  </div>
-                </article>
-              `;
-            })
-            .join('')}
+          ${
+            state.catalogError
+              ? `<div class="screen-pad" style="padding-top: 0; width: 100%;">
+                  <div class="auth-banner auth-banner--error">${escapeHtml(state.catalogError)}</div>
+                  <button class="btn-outline-dark" type="button" data-action="reload-catalog">Tentar novamente</button>
+                </div>`
+              : state.catalogLoading && !featured.length
+                ? `<div class="screen-pad" style="padding-top: 0; color: var(--ink-secondary); font-size: 14px;">Carregando destinos...</div>`
+                : featured
+                    .map((d) => {
+                      const isFav = state.favorites.has(d.id);
+                      return `
+                        <article class="hero-card" data-open-detail="${escapeHtml(d.id)}">
+                          <img src="${escapeHtml(d.heroImage)}" alt="${escapeHtml(d.name)}" loading="lazy" />
+                          <div class="hero-card-scrim"></div>
+                          <div class="hero-card-top">
+                            <span class="pill-glass">${escapeHtml(d.badge)}</span>
+                            <button class="fav-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Favoritar ${escapeHtml(d.name)}" data-fav="${escapeHtml(d.id)}">
+                              ${heartSvg(isFav)}
+                            </button>
+                          </div>
+                          <div class="hero-card-body">
+                            <div class="hero-card-region">${escapeHtml(d.country)}</div>
+                            <h4 class="hero-card-title">${escapeHtml(d.name)}</h4>
+                            <div class="hero-card-meta">
+                              <span>${escapeHtml(d.days)}</span>
+                              <span>A partir de ${escapeHtml(d.priceFrom)}</span>
+                            </div>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')
+          }
         </div>
       </section>
 
@@ -798,20 +883,20 @@
           ${authorial
             .map(
               (d) => `
-              <article class="authorial-card" data-open-detail="${d.id}">
+              <article class="authorial-card" data-open-detail="${escapeHtml(d.id)}">
                 <div class="authorial-media">
-                  <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
-                  <span class="authorial-badge">${d.badge}</span>
+                  <img src="${escapeHtml(d.heroImage)}" alt="${escapeHtml(d.name)}" loading="lazy" />
+                  <span class="authorial-badge">${escapeHtml(d.badge)}</span>
                 </div>
                 <div class="authorial-body">
                   <div class="authorial-title-row">
-                    <h4 class="authorial-title">${d.name}</h4>
-                    <span class="authorial-price">${d.priceFrom}</span>
+                    <h4 class="authorial-title">${escapeHtml(d.name)}</h4>
+                    <span class="authorial-price">${escapeHtml(d.priceFrom)}</span>
                   </div>
-                  <p class="authorial-desc">${d.shortDesc}</p>
+                  <p class="authorial-desc">${escapeHtml(d.shortDesc)}</p>
                   <div class="authorial-footer">
-                    <span>${d.days}</span>
-                    <span>Melhor época: ${d.bestPeriod}</span>
+                    <span>${escapeHtml(d.days)}</span>
+                    <span>Melhor época: ${escapeHtml(d.bestPeriod)}</span>
                   </div>
                 </div>
               </article>
@@ -826,17 +911,17 @@
           <h3 class="section-title">Experiências recomendadas</h3>
         </div>
         <div class="h-scroll">
-          ${experiences
+          ${state.experiences
             .map(
               (exp) => `
-              <article class="exp-card" data-open-detail="${exp.destId}">
+              <article class="exp-card" data-open-detail="${escapeHtml(exp.destId)}">
                 <div class="exp-media">
-                  <img src="${exp.image}" alt="${exp.title}" loading="lazy" />
+                  <img src="${escapeHtml(exp.image)}" alt="${escapeHtml(exp.title)}" loading="lazy" />
                 </div>
                 <div class="exp-body">
-                  <div class="exp-kicker">${exp.kicker}</div>
-                  <h4 class="exp-title">${exp.title}</h4>
-                  <p class="exp-sub">${exp.sub}</p>
+                  <div class="exp-kicker">${escapeHtml(exp.kicker)}</div>
+                  <h4 class="exp-title">${escapeHtml(exp.title)}</h4>
+                  <p class="exp-sub">${escapeHtml(exp.sub)}</p>
                 </div>
               </article>
             `
@@ -869,7 +954,7 @@
 
   function getFilteredDestinations() {
     const q = state.exploreQuery.trim().toLowerCase();
-    return destinations.filter((d) => {
+    return state.destinations.filter((d) => {
       const matchRegion = state.selectedRegion === 'Todos' || d.region === state.selectedRegion;
       const matchStyle = !state.selectedStyle || d.styles.includes(state.selectedStyle);
       const matchQuery =
@@ -939,37 +1024,42 @@
       </div>
 
       ${
-        list.length
-          ? `<div class="explore-list">
+        state.catalogError
+          ? `<div class="screen-pad" style="padding-top: 0;">
+              <div class="auth-banner auth-banner--error">${escapeHtml(state.catalogError)}</div>
+              <button class="btn-outline-dark" type="button" data-action="reload-catalog">Tentar novamente</button>
+            </div>`
+          : list.length
+            ? `<div class="explore-list">
               ${list
                 .map((d) => {
                   const isFav = state.favorites.has(d.id);
                   return `
-                    <article class="explore-card" data-open-detail="${d.id}">
+                    <article class="explore-card" data-open-detail="${escapeHtml(d.id)}">
                       <div class="explore-media">
-                        <img src="${d.heroImage}" alt="${d.name}" loading="lazy" />
+                        <img src="${escapeHtml(d.heroImage)}" alt="${escapeHtml(d.name)}" loading="lazy" />
                         <div class="hero-card-top">
-                          <span class="pill-glass">${d.badge}</span>
-                          <button class="fav-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Favoritar ${d.name}" data-fav="${d.id}">
+                          <span class="pill-glass">${escapeHtml(d.badge)}</span>
+                          <button class="fav-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Favoritar ${escapeHtml(d.name)}" data-fav="${escapeHtml(d.id)}">
                             ${heartSvg(isFav)}
                           </button>
                         </div>
                         <div class="explore-tags">
                           ${d.styles
                             .slice(0, 2)
-                            .map((s) => `<span class="explore-tag">${s}</span>`)
+                            .map((s) => `<span class="explore-tag">${escapeHtml(s)}</span>`)
                             .join('')}
                         </div>
                       </div>
                       <div class="explore-body">
                         <div class="explore-top">
-                          <span class="explore-region">${d.region} · ${d.country}</span>
-                          <span class="explore-days">${d.days}</span>
+                          <span class="explore-region">${escapeHtml(d.region)} · ${escapeHtml(d.country)}</span>
+                          <span class="explore-days">${escapeHtml(d.days)}</span>
                         </div>
-                        <h3 class="explore-title">${d.name}</h3>
-                        <p class="explore-desc">${d.shortDesc}</p>
+                        <h3 class="explore-title">${escapeHtml(d.name)}</h3>
+                        <p class="explore-desc">${escapeHtml(d.shortDesc)}</p>
                         <div class="explore-bottom">
-                          <span>A partir de ${d.priceFrom}</span>
+                          <span>A partir de ${escapeHtml(d.priceFrom)}</span>
                           <span style="color: var(--accent-terra);">Ver roteiro →</span>
                         </div>
                       </div>
@@ -978,7 +1068,7 @@
                 })
                 .join('')}
             </div>`
-          : `<div class="empty-state">
+            : `<div class="empty-state">
               <h3 class="empty-title">Nenhum roteiro com essa combinação</h3>
               <p class="empty-desc">Experimente limpar os filtros ou falar com nossa equipe para criar uma viagem 100% sob medida.</p>
               <button class="btn-outline-dark" type="button" data-action="reset-filters">Mostrar todos os destinos</button>
@@ -995,25 +1085,38 @@
       </header>
 
       ${
-        state.myTrips.length
+        state.tripsError
+          ? `<div class="screen-pad" style="padding-top: 0;">
+              <div class="auth-banner auth-banner--error">${escapeHtml(state.tripsError)}</div>
+              <button class="btn-outline-dark" type="button" data-action="reload-trips">
+                Tentar novamente
+              </button>
+            </div>`
+          : ''
+      }
+
+      ${
+        !state.tripsError && state.myTrips.length
           ? state.myTrips
               .map((trip) => {
-                const dest = getDestById(trip.destId);
+                const dest = getDestById(trip.destination_id);
                 if (!dest) return '';
                 const isPending = trip.status === 'Solicitação enviada';
+                const noteText =
+                  trip.notes || 'Proposta em elaboração pela curadoria Kaya Mundi.';
                 return `
                   <article class="trip-status-card">
                     <div class="trip-status-media">
-                      <img src="${dest.heroImage}" alt="${dest.name}" />
-                      <span class="status-pill ${isPending ? 'status-pill--pending' : ''}">${trip.status}</span>
+                      <img src="${dest.heroImage}" alt="${escapeHtml(dest.name)}" />
+                      <span class="status-pill ${isPending ? 'status-pill--pending' : ''}">${escapeHtml(trip.status)}</span>
                     </div>
                     <div class="trip-status-body">
-                      <div class="explore-region">${dest.country}</div>
-                      <h3 class="explore-title" style="margin-top: 4px;">${dest.name}</h3>
+                      <div class="explore-region">${escapeHtml(dest.country)}</div>
+                      <h3 class="explore-title" style="margin-top: 4px;">${escapeHtml(dest.name)}</h3>
                       <div class="trip-meta-grid">
                         <div>
                           <span class="trip-meta-label">Período</span>
-                          <strong>${escapeHtml(trip.dateRange)}</strong>
+                          <strong>${escapeHtml(trip.date_range)}</strong>
                         </div>
                         <div>
                           <span class="trip-meta-label">Viajantes</span>
@@ -1025,10 +1128,10 @@
                         </div>
                         <div>
                           <span class="trip-meta-label">Duração</span>
-                          <strong>${dest.days}</strong>
+                          <strong>${escapeHtml(dest.days)}</strong>
                         </div>
                       </div>
-                      <p class="explore-desc" style="margin-bottom: 14px;">${escapeHtml(trip.note)}</p>
+                      <p class="explore-desc" style="margin-bottom: 14px;">${escapeHtml(noteText)}</p>
                       <button class="btn-outline-dark" type="button" data-open-detail="${dest.id}">
                         Ver detalhes do roteiro
                       </button>
@@ -1037,17 +1140,19 @@
                 `;
               })
               .join('')
-          : `<div class="empty-state">
+          : !state.tripsError
+            ? `<div class="empty-state">
               <h3 class="empty-title">Nenhuma viagem ativa ainda</h3>
               <p class="empty-desc">Explore nossas viagens autorais e solicite uma proposta personalizada.</p>
               <button class="btn-outline-dark" type="button" data-action="go-explore">Explorar destinos</button>
             </div>`
+            : ''
       }
     `;
   }
 
   function renderFavorites() {
-    const favList = destinations.filter((d) => state.favorites.has(d.id));
+    const favList = state.destinations.filter((d) => state.favorites.has(d.id));
 
     return `
       <header class="explore-header">
@@ -1056,7 +1161,18 @@
       </header>
 
       ${
-        favList.length
+        state.favoritesError
+          ? `<div class="screen-pad" style="padding-top: 0;">
+              <div class="auth-banner auth-banner--error">${escapeHtml(state.favoritesError)}</div>
+              <button class="btn-outline-dark" type="button" data-action="reload-favorites">
+                Tentar novamente
+              </button>
+            </div>`
+          : ''
+      }
+
+      ${
+        !state.favoritesError && favList.length
           ? `<div class="explore-list">
               ${favList
                 .map(
@@ -1088,23 +1204,59 @@
                 )
                 .join('')}
             </div>`
-          : `<div class="empty-state">
+          : !state.favoritesError
+            ? `<div class="empty-state">
               <h3 class="empty-title">Seus favoritos estão vazios</h3>
               <p class="empty-desc">Toque no coração em qualquer destino para salvar aqui suas próximas inspirações de viagem.</p>
               <button class="btn-outline-dark" type="button" data-action="go-explore">Descobrir destinos</button>
             </div>`
+            : ''
       }
     `;
   }
 
   function renderProfile() {
-    const p = state.profile || {
-      full_name: 'Viajante Kaya',
-      email: (state.session && state.session.user && state.session.user.email) || '',
-      phone: 'Não informado',
-      travel_pace: 'Contemplativo & Sem pressa',
-      accommodation_pref: 'Hotéis Boutique & Eco-lodges'
-    };
+    if (state.profileError) {
+      return `
+        <header class="explore-header">
+          <h2 class="page-title">Perfil</h2>
+          <p class="page-subtitle">Seus dados pessoais e atendimento consultivo.</p>
+        </header>
+
+        <div class="screen-pad" style="padding-top: 0;">
+          <div class="auth-banner auth-banner--error">${escapeHtml(state.profileError)}</div>
+          <button class="btn-outline-dark" type="button" data-action="reload-profile" style="margin-bottom: 14px;">
+            Tentar novamente
+          </button>
+          <button class="btn-danger-outline" type="button" data-action="logout">
+            Sair da conta
+          </button>
+        </div>
+      `;
+    }
+
+    if (!state.profile) {
+      return `
+        <header class="explore-header">
+          <h2 class="page-title">Perfil</h2>
+          <p class="page-subtitle">Seus dados pessoais e atendimento consultivo.</p>
+        </header>
+
+        <div class="screen-pad" style="padding-top: 0;">
+          <div class="auth-banner auth-banner--warn">
+            Seu registro de perfil ainda não foi encontrado no banco de dados. Se você acabou de criar sua conta, aguarde um instante e recarregue.
+          </div>
+          <button class="btn-outline-dark" type="button" data-action="reload-profile" style="margin-bottom: 14px;">
+            Recarregar perfil
+          </button>
+          <button class="btn-danger-outline" type="button" data-action="logout">
+            Sair da conta
+          </button>
+        </div>
+      `;
+    }
+
+    const p = state.profile;
 
     return `
       <header class="explore-header">
@@ -1157,11 +1309,11 @@
       <div class="pref-list">
         <div class="pref-item">
           <span>Ritmo preferido</span>
-          <span class="pref-val">${escapeHtml(p.travel_pace || 'Contemplativo & Sem pressa')}</span>
+          <span class="pref-val">${escapeHtml(p.travel_pace || 'Não definido')}</span>
         </div>
         <div class="pref-item">
           <span>Hospedagem</span>
-          <span class="pref-val">${escapeHtml(p.accommodation_pref || 'Hotéis Boutique & Eco-lodges')}</span>
+          <span class="pref-val">${escapeHtml(p.accommodation_pref || 'Não definida')}</span>
         </div>
         <div class="pref-item">
           <span>Favoritos salvos</span>
@@ -1198,19 +1350,19 @@
     els.detailOverlay.innerHTML = `
       <div class="detail-scroll">
         <div class="detail-hero">
-          <img src="${d.heroImage}" alt="${d.name}" />
+          <img src="${escapeHtml(d.heroImage)}" alt="${escapeHtml(d.name)}" />
           <div class="detail-hero-scrim"></div>
           <div class="detail-topbar">
             <button class="detail-circle-btn" type="button" aria-label="Voltar" data-action="close-detail">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <button class="detail-circle-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Adicionar aos favoritos" data-detail-fav="${d.id}">
+            <button class="detail-circle-btn ${isFav ? 'is-fav' : ''}" type="button" aria-label="Adicionar aos favoritos" data-detail-fav="${escapeHtml(d.id)}">
               ${heartSvg(isFav)}
             </button>
           </div>
           <div class="detail-hero-content">
-            <div class="detail-region">${d.region} · ${d.country}</div>
-            <h2 class="detail-title">${d.name}</h2>
+            <div class="detail-region">${escapeHtml(d.region)} · ${escapeHtml(d.country)}</div>
+            <h2 class="detail-title">${escapeHtml(d.name)}</h2>
           </div>
         </div>
 
@@ -1218,21 +1370,21 @@
           <div class="detail-facts">
             <div class="fact-box">
               <span class="fact-label">Duração</span>
-              <span class="fact-val">${d.days}</span>
+              <span class="fact-val">${escapeHtml(d.days)}</span>
             </div>
             <div class="fact-box">
               <span class="fact-label">Período ideal</span>
-              <span class="fact-val">${d.bestPeriod}</span>
+              <span class="fact-val">${escapeHtml(d.bestPeriod)}</span>
             </div>
             <div class="fact-box">
               <span class="fact-label">A partir de</span>
-              <span class="fact-val">${d.priceFrom}</span>
+              <span class="fact-val">${escapeHtml(d.priceFrom)}</span>
             </div>
           </div>
 
           <section class="detail-section">
             <h3 class="detail-section-title">A experiência</h3>
-            <p class="detail-prose">${d.experienceDesc}</p>
+            <p class="detail-prose">${escapeHtml(d.experienceDesc)}</p>
           </section>
 
           <section class="detail-section">
@@ -1243,7 +1395,7 @@
                   (item) => `
                   <div class="included-item">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span>${item}</span>
+                    <span>${escapeHtml(item)}</span>
                   </div>
                 `
                 )
@@ -1255,18 +1407,18 @@
             <h3 class="detail-section-title">Curadoria da viagem</h3>
             <div class="pillar-card">
               <div class="pillar-kicker">Hospedagem</div>
-              <div class="pillar-title">${d.accommodation.title}</div>
-              <p class="pillar-desc">${d.accommodation.desc}</p>
+              <div class="pillar-title">${escapeHtml(d.accommodation.title)}</div>
+              <p class="pillar-desc">${escapeHtml(d.accommodation.desc)}</p>
             </div>
             <div class="pillar-card">
               <div class="pillar-kicker">Transporte</div>
-              <div class="pillar-title">${d.transport.title}</div>
-              <p class="pillar-desc">${d.transport.desc}</p>
+              <div class="pillar-title">${escapeHtml(d.transport.title)}</div>
+              <p class="pillar-desc">${escapeHtml(d.transport.desc)}</p>
             </div>
             <div class="pillar-card">
               <div class="pillar-kicker">Passeios</div>
-              <div class="pillar-title">${d.tours.title}</div>
-              <p class="pillar-desc">${d.tours.desc}</p>
+              <div class="pillar-title">${escapeHtml(d.tours.title)}</div>
+              <p class="pillar-desc">${escapeHtml(d.tours.desc)}</p>
             </div>
           </section>
 
@@ -1279,12 +1431,12 @@
                   <div class="day-card ${idx === 0 ? 'is-open' : ''}">
                     <button class="day-head" type="button" data-toggle-day>
                       <div>
-                        <span class="day-num">${step.day}</span>
-                        <span class="day-title">${step.title}</span>
+                        <span class="day-num">${escapeHtml(step.day)}</span>
+                        <span class="day-title">${escapeHtml(step.title)}</span>
                       </div>
                       <svg class="day-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
-                    <div class="day-body">${step.desc}</div>
+                    <div class="day-body">${escapeHtml(step.desc)}</div>
                   </div>
                 `
                 )
@@ -1298,8 +1450,8 @@
               ${d.gallery
                 .map(
                   (imgSrc) => `
-                  <div class="gallery-thumb" data-lightbox="${imgSrc}">
-                    <img src="${imgSrc}" alt="${d.name}" loading="lazy" />
+                  <div class="gallery-thumb" data-lightbox="${escapeHtml(imgSrc)}">
+                    <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(d.name)}" loading="lazy" />
                   </div>
                 `
                 )
@@ -1312,9 +1464,9 @@
       <div class="detail-cta-bar">
         <div>
           <span class="cta-price-label">A partir de</span>
-          <span class="cta-price-val">${d.priceFrom}</span>
+          <span class="cta-price-val">${escapeHtml(d.priceFrom)}</span>
         </div>
-        <button class="btn-reserve" type="button" data-open-reserve="${d.id}">
+        <button class="btn-reserve" type="button" data-open-reserve="${escapeHtml(d.id)}">
           Solicitar reserva
         </button>
       </div>
@@ -1370,13 +1522,23 @@
         errEl.style.display = 'block';
         return;
       }
+      if (phone.replace(/\D/g, '').length < 10) {
+        errEl.textContent = 'Informe um telefone válido com DDD.';
+        errEl.style.display = 'block';
+        return;
+      }
 
       saveBtn.disabled = true;
       saveBtn.innerHTML = '<span class="btn-spinner"></span>Salvando...';
       errEl.style.display = 'none';
 
       try {
-        state.profile = await Auth.updateProfile(state.session.user.id, { fullName, phone });
+        const updatedProfile = await Auth.updateProfile(state.session.user.id, { fullName, phone });
+        if (!updatedProfile) {
+          throw new Error('Não foi possível confirmar os dados atualizados do perfil.');
+        }
+        state.profile = updatedProfile;
+        state.profileError = '';
         closeSheet();
         renderCurrentTab();
         showToast('Perfil atualizado com sucesso');
@@ -1421,7 +1583,8 @@
           <label class="form-label" for="resNotes">Preferências ou pedidos especiais</label>
           <textarea class="form-control" id="resNotes" rows="2" placeholder="Ex.: comemoração especial, ritmo mais tranquilo, hotel boutique..."></textarea>
         </div>
-        <button class="btn-reserve" style="width: 100%; margin-top: 4px;" type="submit">
+        <div id="reserveError" class="auth-banner auth-banner--error" style="display: none;"></div>
+        <button class="btn-reserve" style="width: 100%; margin-top: 4px;" type="submit" id="reserveSubmitBtn">
           Enviar solicitação de reserva
         </button>
       </form>
@@ -1430,45 +1593,55 @@
     els.sheetBackdrop.classList.add('is-open');
     els.sheetBackdrop.setAttribute('aria-hidden', 'false');
 
-    document.getElementById('reserveForm').addEventListener('submit', (e) => {
+    document.getElementById('reserveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const dateRange = document.getElementById('resMonth').value.trim() || d.bestPeriod;
       const travelers = document.getElementById('resGuests').value;
-      const note =
-        document.getElementById('resNotes').value.trim() ||
-        'Proposta em elaboração pela curadoria Kaya Mundi.';
+      const notes = document.getElementById('resNotes').value.trim();
+      const errEl = document.getElementById('reserveError');
+      const submitBtn = document.getElementById('reserveSubmitBtn');
 
-      state.myTrips.unshift({
-        id: 'trip-' + Date.now(),
-        destId: d.id,
-        status: 'Solicitação enviada',
-        dateRange,
-        travelers,
-        designer: 'Sofia Albuquerque',
-        note
-      });
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="btn-spinner"></span>Enviando solicitação...';
+      errEl.style.display = 'none';
 
-      els.bottomSheet.innerHTML = `
-        <div class="sheet-handle"></div>
-        <div style="text-align: center; padding: 12px 4px 8px;">
-          <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--accent-terra-soft); color: var(--accent-terra); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+      try {
+        const createdTrip = await Auth.createTripRequest(state.session.user.id, {
+          destinationId: d.id,
+          dateRange,
+          travelers,
+          notes
+        });
+        state.myTrips.unshift(createdTrip);
+        state.tripsError = '';
+
+        els.bottomSheet.innerHTML = `
+          <div class="sheet-handle"></div>
+          <div style="text-align: center; padding: 12px 4px 8px;">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--accent-terra-soft); color: var(--accent-terra); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <h3 class="detail-section-title" style="font-size: 26px;">Solicitação recebida</h3>
+            <p class="detail-prose" style="margin-bottom: 18px;">
+              Sua intenção de viagem para <strong>${escapeHtml(d.name)}</strong> já aparece em <strong>Minhas viagens</strong>. Sofia entrará em contato em breve.
+            </p>
+            <button class="btn-reserve" style="width: 100%;" type="button" id="goTripsAfterReserve">
+              Ver em Minhas viagens
+            </button>
           </div>
-          <h3 class="detail-section-title" style="font-size: 26px;">Solicitação recebida</h3>
-          <p class="detail-prose" style="margin-bottom: 18px;">
-            Sua intenção de viagem para <strong>${d.name}</strong> já aparece em <strong>Minhas viagens</strong>. Sofia entrará em contato em breve.
-          </p>
-          <button class="btn-reserve" style="width: 100%;" type="button" id="goTripsAfterReserve">
-            Ver em Minhas viagens
-          </button>
-        </div>
-      `;
+        `;
 
-      document.getElementById('goTripsAfterReserve').addEventListener('click', () => {
-        closeSheet();
-        closeDetail();
-        setActiveTab('trips');
-      });
+        document.getElementById('goTripsAfterReserve').addEventListener('click', () => {
+          closeSheet();
+          closeDetail();
+          setActiveTab('trips');
+        });
+      } catch (err) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Enviar solicitação de reserva';
+        errEl.textContent = err.message || 'Não foi possível enviar sua solicitação. Tente novamente.';
+        errEl.style.display = 'block';
+      }
     });
   }
 
@@ -1506,12 +1679,34 @@
       btn.addEventListener('click', openEditProfileSheet);
     });
 
+    els.screenContainer.querySelectorAll('[data-action="reload-catalog"]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await loadCatalog();
+        renderCurrentTab();
+      });
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="reload-profile"], [data-action="reload-favorites"], [data-action="reload-trips"]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!state.session || !state.session.user) return;
+        btn.disabled = true;
+        await loadUserData(state.session.user);
+        renderCurrentTab();
+      });
+    });
+
     els.screenContainer.querySelectorAll('[data-action="logout"]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         try {
           await Auth.signOut();
           state.session = null;
           state.profile = null;
+          state.profileError = '';
+          state.favorites = new Set();
+          state.favoritesError = '';
+          state.myTrips = [];
+          state.tripsError = '';
           state.activeTab = 'home';
           document.querySelectorAll('.nav-item').forEach((nav) => {
             nav.classList.toggle('is-active', nav.dataset.tab === 'home');
@@ -1637,15 +1832,18 @@
   async function initApp() {
     renderCurrentTab();
 
-    const session = await Auth.getSession();
+    const [session] = await Promise.all([
+      Auth.getSession(),
+      loadCatalog()
+    ]);
+
     if (session) {
       state.session = session;
-      state.profile = await Auth.getProfile(session.user);
-      const favIds = await Auth.getFavorites(session.user.id);
-      state.favorites = new Set(favIds);
+      await loadUserData(session.user);
       closeAuth();
       renderCurrentTab();
     } else {
+      renderCurrentTab();
       openAuth('welcome');
     }
 
@@ -1655,9 +1853,7 @@
         // Adia chamadas ao Supabase para fora do lock interno de onAuthStateChange (evita deadlock no supabase-js v2)
         setTimeout(async () => {
           try {
-            state.profile = await Auth.getProfile(nextSession.user);
-            const favIds = await Auth.getFavorites(nextSession.user.id);
-            state.favorites = new Set(favIds);
+            await loadUserData(nextSession.user);
             if (event === 'SIGNED_IN') {
               closeAuth();
             }
@@ -1668,7 +1864,11 @@
         }, 0);
       } else if (event === 'SIGNED_OUT') {
         state.profile = null;
+        state.profileError = '';
         state.favorites = new Set();
+        state.favoritesError = '';
+        state.myTrips = [];
+        state.tripsError = '';
         renderCurrentTab();
       }
     });

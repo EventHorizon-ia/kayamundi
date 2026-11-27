@@ -1,0 +1,4 @@
+{
+  "buildCommand": "node -e \"const fs=require('fs');const cfg={url:process.env.SUPABASE_URL||'',anonKey:process.env.SUPABASE_ANON_KEY||''};fs.writeFileSync('supabase-config.js','window.KAYA_SUPABASE_CONFIG = '+JSON.stringify(cfg,null,2)+';\\n');\"",
+  "outputDirectory": "."
+}

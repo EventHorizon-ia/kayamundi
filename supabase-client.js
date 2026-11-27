@@ -42,6 +42,12 @@
     if (msg.includes('network') || msg.includes('failed to fetch')) {
       return 'Não foi possível conectar ao servidor. Verifique sua conexão com a internet.';
     }
+    if (error.code === 'PGRST116' || msg.includes('0 rows')) {
+      return 'Perfil não encontrado para esta conta.';
+    }
+    if (error.code === '42501' || msg.includes('row-level security') || msg.includes('permission denied')) {
+      return 'Você não tem permissão para acessar ou alterar este registro.';
+    }
     return error.message || 'Não foi possível concluir a operação.';
   }
 
@@ -86,19 +92,6 @@
 
       if (error) throw new Error(translateAuthError(error));
 
-      // Caso o projeto permita sessão imediata (sem confirmação obrigatória), garante o perfil no PostgreSQL
-      if (data.session && data.user) {
-        await client.from('profiles').upsert(
-          {
-            id: data.user.id,
-            full_name: fullName.trim(),
-            email: email.trim(),
-            phone: phone.trim()
-          },
-          { onConflict: 'id' }
-        );
-      }
-
       return {
         user: data.user,
         session: data.session,
@@ -135,43 +128,32 @@
       if (!client || !user) return null;
       const { data, error } = await client
         .from('profiles')
-        .select('id, full_name, email, phone, travel_pace, accommodation_pref')
+        .select('id, full_name, email, phone, travel_pace, accommodation_pref, role')
         .eq('id', user.id)
         .maybeSingle();
 
       if (error) {
-        return {
-          id: user.id,
-          full_name: (user.user_metadata && user.user_metadata.full_name) || 'Viajante Kaya',
-          email: user.email || '',
-          phone: (user.user_metadata && user.user_metadata.phone) || '',
-          travel_pace: 'Contemplativo & Sem pressa',
-          accommodation_pref: 'Hotéis Boutique & Eco-lodges'
-        };
+        throw new Error(translateAuthError(error));
       }
 
-      if (!data) {
-        const fallback = {
-          id: user.id,
-          full_name: (user.user_metadata && user.user_metadata.full_name) || 'Viajante Kaya',
-          email: user.email || '',
-          phone: (user.user_metadata && user.user_metadata.phone) || ''
-        };
-        await client.from('profiles').upsert(fallback, { onConflict: 'id' });
-        return {
-          ...fallback,
-          travel_pace: 'Contemplativo & Sem pressa',
-          accommodation_pref: 'Hotéis Boutique & Eco-lodges'
-        };
-      }
-
-      return data;
+      return data || null;
     },
 
     async updateProfile(userId, { fullName, phone }) {
       ensureConfigured();
-      const cleanName = fullName.trim();
-      const cleanPhone = phone.trim();
+      if (!userId) {
+        throw new Error('Usuário não autenticado.');
+      }
+
+      const cleanName = String(fullName || '').trim();
+      const cleanPhone = String(phone || '').trim();
+
+      if (cleanName.length < 3) {
+        throw new Error('Informe seu nome completo.');
+      }
+      if (cleanPhone.replace(/\D/g, '').length < 10) {
+        throw new Error('Informe um telefone válido com DDD.');
+      }
 
       const { data, error } = await client
         .from('profiles')
@@ -184,10 +166,16 @@
         .single();
 
       if (error) throw new Error(translateAuthError(error));
+      if (!data) {
+        throw new Error('Não foi possível confirmar os dados atualizados do perfil.');
+      }
 
-      await client.auth.updateUser({
+      const { error: authError } = await client.auth.updateUser({
         data: { full_name: cleanName, phone: cleanPhone }
       });
+      if (authError) {
+        console.warn('[KayaAuth] Perfil salvo no banco, mas houve falha ao sincronizar metadados do Auth:', authError.message);
+      }
 
       return data;
     },
@@ -204,8 +192,7 @@
         .eq('user_id', userId);
 
       if (error) {
-        console.warn('[KayaAuth] Erro ao buscar favoritos:', error.message);
-        return [];
+        throw new Error(translateAuthError(error));
       }
       return (data || []).map((row) => row.destination_id);
     },
@@ -234,6 +221,291 @@
       if (error) {
         console.warn('[KayaAuth] Erro ao remover favorito:', error.message);
         throw new Error('Não foi possível remover o favorito. Tente novamente.');
+      }
+    },
+
+    // ----------------------------------------------------------------
+    // Solicitações de viagem — integração com public.trip_requests
+    // ----------------------------------------------------------------
+
+    async getTripRequests(userId) {
+      if (!client || !userId) return [];
+      const { data, error } = await client
+        .from('trip_requests')
+        .select('id, destination_id, date_range, travelers, notes, status, designer, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        throw new Error(translateAuthError(error));
+      }
+      return data || [];
+    },
+
+    async createTripRequest(userId, { destinationId, dateRange, travelers, notes }) {
+      ensureConfigured();
+      if (!userId) {
+        throw new Error('Usuário não autenticado.');
+      }
+
+      const cleanDestId = String(destinationId || '').trim();
+      const cleanDateRange = String(dateRange || '').trim();
+      const cleanTravelers = String(travelers || '').trim();
+      const cleanNotes = String(notes || '').trim();
+
+      if (!cleanDestId) {
+        throw new Error('Destino inválido para solicitação.');
+      }
+      if (!cleanDateRange) {
+        throw new Error('Informe o período desejado.');
+      }
+      if (!cleanTravelers) {
+        throw new Error('Informe o número de viajantes.');
+      }
+
+      const { data, error } = await client
+        .from('trip_requests')
+        .insert({
+          user_id: userId,
+          destination_id: cleanDestId,
+          date_range: cleanDateRange,
+          travelers: cleanTravelers,
+          notes: cleanNotes || null,
+          status: 'Solicitação enviada'
+        })
+        .select('id, destination_id, date_range, travelers, notes, status, designer, created_at')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      if (!data) {
+        throw new Error('Não foi possível confirmar o registro da solicitação.');
+      }
+      return data;
+    },
+
+    // ----------------------------------------------------------------
+    // Catálogo público — destinos e experiências no Supabase
+    // ----------------------------------------------------------------
+
+    async getCatalog() {
+      ensureConfigured();
+      const [destRes, expRes] = await Promise.all([
+        client
+          .from('destinations')
+          .select('*')
+          .eq('active', true)
+          .order('sort_order', { ascending: true })
+          .order('name', { ascending: true }),
+        client
+          .from('experiences')
+          .select('*')
+          .eq('active', true)
+          .order('sort_order', { ascending: true })
+          .order('title', { ascending: true })
+      ]);
+
+      if (destRes.error) throw new Error(translateAuthError(destRes.error));
+      if (expRes.error) throw new Error(translateAuthError(expRes.error));
+
+      const destinations = (destRes.data || []).map((d) => ({
+        id: d.id,
+        name: d.name,
+        country: d.country,
+        region: d.region,
+        featured: Boolean(d.featured),
+        authorial: Boolean(d.authorial),
+        badge: d.badge || 'Viagem Autoral',
+        days: d.days,
+        bestPeriod: d.best_period || '',
+        priceFrom: d.price_from || '',
+        styles: Array.isArray(d.styles) ? d.styles : [],
+        shortDesc: d.short_desc || '',
+        heroImage: d.hero_image || '',
+        gallery: Array.isArray(d.gallery) ? d.gallery : [],
+        experienceDesc: d.experience_desc || '',
+        included: Array.isArray(d.included) ? d.included : [],
+        accommodation: d.accommodation || { title: '', desc: '' },
+        transport: d.transport || { title: '', desc: '' },
+        tours: d.tours || { title: '', desc: '' },
+        itinerary: Array.isArray(d.itinerary) ? d.itinerary : []
+      }));
+
+      const experiences = (expRes.data || []).map((e) => ({
+        id: e.id,
+        destId: e.destination_id,
+        kicker: e.kicker || '',
+        title: e.title || '',
+        sub: e.sub || '',
+        image: e.image || ''
+      }));
+
+      return { destinations, experiences };
+    }
+  };
+
+  window.KayaAdmin = {
+    async getAllTripRequests() {
+      ensureConfigured();
+      const { data: requests, error } = await client
+        .from('trip_requests')
+        .select('id, user_id, destination_id, date_range, travelers, notes, status, designer, created_at, updated_at')
+        .order('created_at', { ascending: false });
+
+      if (error) throw new Error(translateAuthError(error));
+
+      const rows = requests || [];
+      const userIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
+      let profilesById = {};
+
+      if (userIds.length) {
+        const { data: profiles, error: profilesError } = await client
+          .from('profiles')
+          .select('id, full_name, email, phone')
+          .in('id', userIds);
+
+        if (profilesError) throw new Error(translateAuthError(profilesError));
+        profilesById = (profiles || []).reduce((acc, p) => {
+          acc[p.id] = p;
+          return acc;
+        }, {});
+      }
+
+      return rows.map((row) => ({
+        ...row,
+        client_profile: profilesById[row.user_id] || null
+      }));
+    },
+
+    async updateTripRequest(id, { status, designer, notes }) {
+      ensureConfigured();
+      if (!id) throw new Error('ID da solicitação inválido.');
+
+      const { data, error } = await client
+        .from('trip_requests')
+        .update({
+          status: String(status || '').trim(),
+          designer: String(designer || '').trim() || 'Sofia Albuquerque',
+          notes: String(notes || '').trim() || null
+        })
+        .eq('id', id)
+        .select('id, user_id, destination_id, date_range, travelers, notes, status, designer, created_at, updated_at')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      return data;
+    },
+
+    async getDestinations() {
+      ensureConfigured();
+      const { data, error } = await client
+        .from('destinations')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('name', { ascending: true });
+
+      if (error) throw new Error(translateAuthError(error));
+      return data || [];
+    },
+
+    async upsertDestination(payload) {
+      ensureConfigured();
+      const { data, error } = await client
+        .from('destinations')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      return data;
+    },
+
+    async deleteDestination(id) {
+      ensureConfigured();
+      const { error } = await client.from('destinations').delete().eq('id', id);
+      if (error) throw new Error(translateAuthError(error));
+    },
+
+    async getExperiences() {
+      ensureConfigured();
+      const { data, error } = await client
+        .from('experiences')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('title', { ascending: true });
+
+      if (error) throw new Error(translateAuthError(error));
+      return data || [];
+    },
+
+    async upsertExperience(payload) {
+      ensureConfigured();
+      const { data, error } = await client
+        .from('experiences')
+        .upsert(payload, { onConflict: 'id' })
+        .select('*')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      return data;
+    },
+
+    async deleteExperience(id) {
+      ensureConfigured();
+      const { error } = await client.from('experiences').delete().eq('id', id);
+      if (error) throw new Error(translateAuthError(error));
+    },
+
+    async seedCatalog({ destinations = [], experiences = [] }) {
+      ensureConfigured();
+
+      if (destinations.length) {
+        const destRows = destinations.map((d, idx) => ({
+          id: d.id,
+          name: d.name,
+          country: d.country,
+          region: d.region,
+          featured: Boolean(d.featured),
+          authorial: Boolean(d.authorial),
+          badge: d.badge || 'Viagem Autoral',
+          days: d.days,
+          best_period: d.bestPeriod || '',
+          price_from: d.priceFrom || '',
+          styles: Array.isArray(d.styles) ? d.styles : [],
+          short_desc: d.shortDesc || '',
+          hero_image: d.heroImage || '',
+          gallery: Array.isArray(d.gallery) ? d.gallery : [],
+          experience_desc: d.experienceDesc || '',
+          included: Array.isArray(d.included) ? d.included : [],
+          accommodation: d.accommodation || {},
+          transport: d.transport || {},
+          tours: d.tours || {},
+          itinerary: Array.isArray(d.itinerary) ? d.itinerary : [],
+          active: true,
+          sort_order: idx + 1
+        }));
+
+        const { error: destErr } = await client
+          .from('destinations')
+          .upsert(destRows, { onConflict: 'id' });
+        if (destErr) throw new Error(translateAuthError(destErr));
+      }
+
+      if (experiences.length) {
+        const expRows = experiences.map((e, idx) => ({
+          id: e.id,
+          destination_id: e.destId,
+          kicker: e.kicker || '',
+          title: e.title || '',
+          sub: e.sub || '',
+          image: e.image || '',
+          active: true,
+          sort_order: idx + 1
+        }));
+
+        const { error: expErr } = await client
+          .from('experiences')
+          .upsert(expRows, { onConflict: 'id' });
+        if (expErr) throw new Error(translateAuthError(expErr));
       }
     }
   };
