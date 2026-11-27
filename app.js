@@ -86,9 +86,9 @@
     state.catalogLoading = true;
     state.catalogError = '';
     try {
-      const { destinations, experiences } = await Auth.getCatalog();
-      state.destinations = destinations;
-      state.experiences = experiences;
+      const localData = window.KAYA_DATA || {};
+      state.destinations = Array.isArray(localData.destinations) ? localData.destinations : [];
+      state.experiences = Array.isArray(localData.experiences) ? localData.experiences : [];
     } catch (err) {
       state.catalogError =
         (err && err.message) || 'Não foi possível carregar o catálogo de destinos.';
