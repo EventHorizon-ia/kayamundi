@@ -4,8 +4,7 @@ A modern travel platform developed for **Kaya Mundi**, designed to provide a per
 
 <p align="center">
   <a href="https://kayamundi.vercel.app/">Live Website</a>
-  ·
-  <a href="https://github.com/EventHorizon-ia/EventHorizon-Web">EventHorizon-Web</a>
+
 </p>
 
 ## About
