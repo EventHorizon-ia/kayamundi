@@ -1,60 +1,49 @@
-# EventHorizon-Web
+# Kaya Mundi
 
-**Building digital experiences for businesses.**
+A modern travel platform developed for **Kaya Mundi**, designed to provide a personalized digital travel experience.
 
-EventHorizon-Web is the main portfolio repository of **EventHorizon AI**, a development initiative focused on creating modern websites, web applications, and digital solutions for businesses and professionals.
+<p align="center">
+  <a href="https://kayamundi.vercel.app/">Live Website</a>
+  ·
+  <a href="https://github.com/EventHorizon-ia/EventHorizon-Web">EventHorizon-Web</a>
+</p>
 
 ## About
 
-We design and develop digital experiences that combine functionality, responsive design, and modern technologies.
+Kaya Mundi is a mobile-first travel application created to connect travelers with curated destinations, travel experiences, and personalized trip planning.
 
-Each project is developed according to the client's needs, focusing on usability, performance, visual identity, and maintainable code.
+The platform combines an elegant interface with customer authentication, profile management, destination discovery, and a personalized travel experience.
 
-## Projects
+## Features
 
-| Project | Description | Website | Repository |
-|---|---|---|---|
-| **Josy Quinaia** | Institutional website for an advanced aesthetics professional. | [Visit Website](https://josy-quinaia.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/josy-quinaia-website) |
-| **Beatriz Scarlatti Beauty** | Website for a beauty and aesthetics business. | [Visit Website](https://beatriz-scarlatti-beatriz-scarlatti.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/beatriz-scarlatti) |
-| **Dona Lu** | Website for a homemade food and dessert business. | [Visit Website](https://dona-lu-website.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/dona-lu) |
-| **Kaya Mundi** | Travel platform with destination discovery, customer accounts, and personalized travel experiences. | [Visit Website](https://kayamundi.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/kayamundi) |
+### Travel Experience
+- Destination discovery and exploration
+- Detailed destination information
+- Curated travel experiences
+- Travel regions and styles
+- Personalized travel information
+- Mobile-first responsive interface
 
-## Services
+### Customer Accounts
+- Account registration and login
+- Email and password authentication
+- Password recovery
+- Persistent authentication sessions
+- Customer profile management
+- Favorite destinations
+- Travel request workflow
 
-- Institutional websites
-- Landing pages
-- Business websites
-- Web applications
-- Professional portfolios
-- Responsive interfaces
-- Backend and database integration
-- Website maintenance and improvements
+### Database & Security
+- Supabase integration
+- PostgreSQL database
+- Customer profile storage
+- Favorite destinations storage
+- Row Level Security (RLS)
+- User-specific data access policies
 
 ## Technologies
 
-The technologies used vary according to each project's requirements.
-
-- **Frontend:** HTML5, CSS3, JavaScript
-- **Backend:** Supabase, PostgreSQL, REST APIs
-- **Development:** Git, GitHub
-- **Deployment:** Vercel
-
-## Development Principles
-
-Our development process prioritizes:
-
-- Responsive and accessible interfaces
-- Clean and maintainable code
-- Consistent visual identity
-- Performance and usability
-- Solutions tailored to business requirements
-
-## Organization
-
-**EventHorizon AI**
-
-A collaborative development initiative building websites, applications, and digital products for businesses.
-
----
-
-**EventHorizon AI — Building digital experiences for businesses.**
+| Technology | Purpose |
+|---|---|
+| HTML5 | Application structure |
+| CSS3 | Styling
