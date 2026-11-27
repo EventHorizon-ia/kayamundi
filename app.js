@@ -86,9 +86,15 @@
     state.catalogLoading = true;
     state.catalogError = '';
     try {
-      const localData = window.KAYA_DATA || {};
-      state.destinations = Array.isArray(localData.destinations) ? localData.destinations : [];
-      state.experiences = Array.isArray(localData.experiences) ? localData.experiences : [];
+      const { destinations, experiences } = await Auth.getCatalog();
+      if (destinations && destinations.length) {
+        state.destinations = destinations;
+        state.experiences = experiences || [];
+      } else {
+        const localData = window.KAYA_DATA || {};
+        state.destinations = Array.isArray(localData.destinations) ? localData.destinations : [];
+        state.experiences = Array.isArray(localData.experiences) ? localData.experiences : [];
+      }
     } catch (err) {
       state.catalogError =
         (err && err.message) || 'Não foi possível carregar o catálogo de destinos.';

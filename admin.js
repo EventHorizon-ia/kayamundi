@@ -573,13 +573,32 @@
       btn.disabled = true;
       btn.textContent = 'Importando...';
       try {
+        const staticDests = StaticData.destinations || [];
+        const staticExps = StaticData.experiences || [];
         await Admin.seedCatalog({
-          destinations: StaticData.destinations || [],
-          experiences: StaticData.experiences || []
+          destinations: staticDests,
+          experiences: staticExps
         });
+
+        const validIds = new Set(staticDests.map((d) => d.id));
+        const legacyIds = new Set([
+          'patagonia-torres',
+          'toscana-italia',
+          'kyoto-japao',
+          'marrakech-deserto',
+          'bora-bora-polinesia',
+          'banff-rochosas'
+        ]);
+        const toRemove = state.destinations.filter(
+          (d) => legacyIds.has(d.id) && !validIds.has(d.id)
+        );
+        for (const oldDest of toRemove) {
+          await Admin.deleteDestination(oldDest.id);
+        }
+
         await loadAdminData();
         renderDashboard();
-        showToast('Catálogo inicial importado para o Supabase!');
+        showToast('Catálogo sincronizado com o site oficial no Supabase!');
       } catch (err) {
         btn.disabled = false;
         btn.textContent = 'Importar catálogo do data.js';
