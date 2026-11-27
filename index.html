@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Kaya Mundi — Viagens Autorais &amp; Sob Medida</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1B2A22" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kaya Mundi" />
+  <link rel="apple-touch-icon" href="images/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -29,6 +35,10 @@
         <button class="context-btn context-btn--accent" id="quickLencoisBtn" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           <span>Abrir "Lençóis Maranhenses"</span>
+        </button>
+        <button class="context-btn" id="desktopInstallBtn" type="button" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          <span>Instalar App (PWA)</span>
         </button>
       </div>
 
@@ -77,6 +87,19 @@
 
         <!-- Toast Notification -->
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+        <!-- PWA Install Banner (hidden when already installed) -->
+        <div class="pwa-install-banner" id="pwaInstallBanner" hidden role="region" aria-label="Instalar aplicativo">
+          <img class="pwa-install-icon" src="images/icon-192.png" alt="Kaya Mundi" />
+          <div class="pwa-install-copy">
+            <strong>Kaya Mundi</strong>
+            <span>Instale o app completo no seu celular</span>
+          </div>
+          <div class="pwa-install-actions">
+            <button class="pwa-install-btn" id="pwaInstallBtn" type="button">Instalar</button>
+            <button class="pwa-install-close" id="pwaInstallDismiss" type="button" aria-label="Fechar aviso de instalação">×</button>
+          </div>
+        </div>
 
         <!-- Fixed Bottom Navigation -->
         <nav class="bottom-nav" id="bottomNav" aria-label="Navegação principal">

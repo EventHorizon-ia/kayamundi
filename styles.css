@@ -1936,3 +1936,105 @@ img {
     top: 18px;
   }
 }
+
+/* PWA Install Banner */
+.pwa-install-banner[hidden],
+.context-btn[hidden] {
+  display: none !important;
+}
+
+.pwa-install-banner {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--nav-height) + 12px);
+  z-index: 38;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(27, 42, 34, 0.96);
+  color: #FAF8F4;
+  box-shadow: 0 14px 32px rgba(27, 42, 34, 0.28);
+  border: 1px solid rgba(250, 248, 244, 0.14);
+  backdrop-filter: blur(12px);
+}
+
+.pwa-install-banner.is-highlighted {
+  border-color: rgba(184, 107, 75, 0.8);
+  box-shadow: 0 16px 36px rgba(27, 42, 34, 0.36);
+}
+
+.pwa-install-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.pwa-install-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pwa-install-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pwa-install-copy span {
+  font-size: 11px;
+  color: rgba(250, 248, 244, 0.78);
+  line-height: 1.25;
+}
+
+.pwa-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pwa-install-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent-terra);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pwa-install-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: rgba(250, 248, 244, 0.72);
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pwa-ios-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.pwa-ios-steps strong {
+  color: var(--ink-primary);
+}
+

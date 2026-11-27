@@ -1874,5 +1874,125 @@
     });
   }
 
+  function initPwaInstall() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('[KayaMundi] Falha ao registrar Service Worker:', err);
+      });
+    }
+
+    const banner = document.getElementById('pwaInstallBanner');
+    const installBtn = document.getElementById('pwaInstallBtn');
+    const dismissBtn = document.getElementById('pwaInstallDismiss');
+    const desktopBtn = document.getElementById('desktopInstallBtn');
+    if (!banner || !installBtn) return;
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    // Já está rodando instalado como PWA: mantém botões ocultos
+    if (isStandalone) {
+      banner.hidden = true;
+      if (desktopBtn) desktopBtn.hidden = true;
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const wantsInstallFromPreview = params.has('instalar') || params.has('install');
+    const isIos =
+      /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    let deferredPrompt = null;
+    let dismissed = false;
+
+    function showInstallUi(highlight) {
+      if (dismissed) return;
+      banner.hidden = false;
+      banner.classList.toggle('is-highlighted', Boolean(highlight));
+      if (desktopBtn) desktopBtn.hidden = false;
+    }
+
+    function hideInstallUi() {
+      banner.hidden = true;
+      if (desktopBtn) desktopBtn.hidden = true;
+    }
+
+    function openManualInstallSheet() {
+      const stepsHtml = isIos
+        ? `
+          <ol class="pwa-ios-steps">
+            <li>Toque no ícone <strong>Compartilhar</strong> (quadrado com seta para cima) na barra do Safari.</li>
+            <li>Role as opções e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+            <li>Confirme tocando em <strong>Adicionar</strong> no canto superior direito.</li>
+          </ol>
+        `
+        : `
+          <ol class="pwa-ios-steps">
+            <li>Abra o menu do navegador (<strong>⋮</strong> no canto superior direito).</li>
+            <li>Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+            <li>Confirme para criar o ícone do <strong>Kaya Mundi</strong> no seu aparelho.</li>
+          </ol>
+        `;
+
+      els.bottomSheet.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="explore-region" style="margin-bottom: 4px;">Aplicativo completo</div>
+        <h3 class="detail-section-title" style="font-size: 26px; margin-bottom: 6px;">Instalar Kaya Mundi</h3>
+        <p style="font-size: 13px; color: var(--ink-secondary); line-height: 1.45;">
+          Tenha acesso rápido ao seu login, favoritos e solicitações de viagem direto da tela inicial.
+        </p>
+        ${stepsHtml}
+        <button class="btn-reserve" style="width: 100%;" type="button" id="closePwaSheetBtn">Entendi</button>
+      `;
+      els.sheetBackdrop.classList.add('is-open');
+      els.sheetBackdrop.setAttribute('aria-hidden', 'false');
+      const closeBtn = document.getElementById('closePwaSheetBtn');
+      if (closeBtn) closeBtn.addEventListener('click', closeSheet);
+    }
+
+    async function handleInstallClick() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          hideInstallUi();
+        }
+        return;
+      }
+      openManualInstallSheet();
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      showInstallUi(wantsInstallFromPreview);
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      hideInstallUi();
+      showToast('Kaya Mundi instalado com sucesso!');
+    });
+
+    installBtn.addEventListener('click', handleInstallClick);
+    if (desktopBtn) desktopBtn.addEventListener('click', handleInstallClick);
+
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', () => {
+        dismissed = true;
+        banner.hidden = true;
+      });
+    }
+
+    // Se veio do site prévia (?instalar=1) ou está no iOS Safari, exibe o convite imediatamente
+    if (wantsInstallFromPreview || isIos) {
+      showInstallUi(wantsInstallFromPreview);
+    }
+  }
+
+  initPwaInstall();
   initApp();
 })();
