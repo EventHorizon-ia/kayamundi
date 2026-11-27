@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaya-mundi-pwa-v2';
+const CACHE_NAME = 'kaya-mundi-pwa-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
