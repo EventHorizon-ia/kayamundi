@@ -2,11 +2,6 @@
 
 A modern travel platform developed for **Kaya Mundi**, designed to provide a personalized digital travel experience.
 
-<p align="center">
-  <a href="https://kayamundi.vercel.app/">Live Website</a>
-
-</p>
-
 ## About
 
 Kaya Mundi is a mobile-first travel application created to connect travelers with curated destinations, travel experiences, and personalized trip planning.
