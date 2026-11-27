@@ -1704,7 +1704,10 @@
     });
 
     els.screenContainer.querySelectorAll('[data-action="concierge"]').forEach((btn) => {
-      btn.addEventListener('click', () => showToast('Concierge Kaya Mundi disponível via WhatsApp Privé'));
+      btn.addEventListener('click', () => {
+        const msg = encodeURIComponent('Olá! Vim pelo app da Kaya Mundi. Gostaria de conversar sobre uma viagem.');
+        window.open(`https://wa.me/5514996007558?text=${msg}`, '_blank', 'noopener');
+      });
     });
 
     els.screenContainer.querySelectorAll('[data-action="open-auth"]').forEach((btn) => {
