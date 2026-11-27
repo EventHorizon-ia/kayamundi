@@ -1348,13 +1348,13 @@
       </div>
 
       <section class="concierge-card">
-        <div class="pillar-kicker">Sua Travel Designer</div>
-        <div class="pillar-title">Sofia Albuquerque</div>
+        <div class="pillar-kicker">Atendimento Kaya Mundi</div>
+        <div class="pillar-title">Fale com a nossa equipe</div>
         <p class="pillar-desc" style="margin-bottom: 12px;">
-          Especialista em viagens autorais na América do Sul, África e Europa. Atendimento dedicado para ajustes de roteiro.
+          Atendimento dedicado para dúvidas e ajustes de roteiro pelo WhatsApp +55 14 99881-9570.
         </p>
         <button class="btn-outline-dark" type="button" data-action="concierge">
-          Enviar mensagem para Sofia
+          Falar no WhatsApp (+55 14 99881-9570)
         </button>
       </section>
 
@@ -1676,7 +1676,7 @@
             </div>
             <h3 class="detail-section-title" style="font-size: 26px;">Solicitação recebida</h3>
             <p class="detail-prose" style="margin-bottom: 18px;">
-              Sua intenção de viagem para <strong>${escapeHtml(d.name)}</strong> já aparece em <strong>Minhas viagens</strong>. Sofia entrará em contato em breve.
+              Sua intenção de viagem para <strong>${escapeHtml(d.name)}</strong> já aparece em <strong>Minhas viagens</strong>. Nossa equipe entrará em contato em breve.
             </p>
             <button class="btn-reserve" style="width: 100%;" type="button" id="goTripsAfterReserve">
               Ver em Minhas viagens
@@ -1723,7 +1723,7 @@
     els.screenContainer.querySelectorAll('[data-action="concierge"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const msg = encodeURIComponent('Olá! Vim pelo app da Kaya Mundi. Gostaria de conversar sobre uma viagem.');
-        window.open(`https://wa.me/5514996007558?text=${msg}`, '_blank', 'noopener');
+        window.open(`https://wa.me/5514998819570?text=${msg}`, '_blank', 'noopener');
       });
     });
 

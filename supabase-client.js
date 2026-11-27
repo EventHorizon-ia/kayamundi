@@ -384,7 +384,7 @@
         .from('trip_requests')
         .update({
           status: String(status || '').trim(),
-          designer: String(designer || '').trim() || 'Sofia Albuquerque',
+          designer: String(designer || '').trim() || 'Equipe Kaya Mundi',
           notes: String(notes || '').trim() || null
         })
         .eq('id', id)
