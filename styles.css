@@ -1937,6 +1937,20 @@ img {
   }
 }
 
+/* Preview vs Installed PWA Mode */
+body.is-preview-mode .nav-item[data-tab="trips"],
+body.is-preview-mode .nav-item[data-tab="favorites"],
+body.is-preview-mode .nav-item[data-tab="profile"],
+body.is-preview-mode .fav-btn,
+body.is-preview-mode [data-detail-fav],
+body.is-preview-mode [data-action="open-auth"] {
+  display: none;
+}
+
+body:not(.is-preview-mode) .nav-item--install {
+  display: none;
+}
+
 /* PWA Install Banner */
 .pwa-install-banner[hidden],
 .context-btn[hidden] {

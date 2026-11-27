@@ -181,7 +181,21 @@
     };
   }
 
+  const isPwaInstalled =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  document.body.classList.toggle('is-preview-mode', !isPwaInstalled);
+  let triggerPwaInstall = null;
+
   function openAuth(view = 'welcome', message = '') {
+    if (!isPwaInstalled) {
+      if (triggerPwaInstall) {
+        triggerPwaInstall(
+          message || 'Baixe o aplicativo Kaya Mundi no seu celular para criar sua conta, salvar favoritos e solicitar reservas.'
+        );
+      }
+      return;
+    }
     state.authView = view;
     state.authError = message;
     state.authSuccess = '';
@@ -1832,6 +1846,12 @@
   async function initApp() {
     renderCurrentTab();
 
+    if (!isPwaInstalled) {
+      await loadCatalog();
+      renderCurrentTab();
+      return;
+    }
+
     const [session] = await Promise.all([
       Auth.getSession(),
       loadCatalog()
@@ -1885,14 +1905,11 @@
     const installBtn = document.getElementById('pwaInstallBtn');
     const dismissBtn = document.getElementById('pwaInstallDismiss');
     const desktopBtn = document.getElementById('desktopInstallBtn');
+    const navInstallBtn = document.getElementById('navInstallBtn');
     if (!banner || !installBtn) return;
 
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
-
     // Já está rodando instalado como PWA: mantém botões ocultos
-    if (isStandalone) {
+    if (isPwaInstalled) {
       banner.hidden = true;
       if (desktopBtn) desktopBtn.hidden = true;
       return;
@@ -1908,10 +1925,10 @@
     let dismissed = false;
 
     function showInstallUi(highlight) {
+      if (desktopBtn) desktopBtn.hidden = false;
       if (dismissed) return;
       banner.hidden = false;
       banner.classList.toggle('is-highlighted', Boolean(highlight));
-      if (desktopBtn) desktopBtn.hidden = false;
     }
 
     function hideInstallUi() {
@@ -1919,7 +1936,10 @@
       if (desktopBtn) desktopBtn.hidden = true;
     }
 
-    function openManualInstallSheet() {
+    function openManualInstallSheet(customMessage) {
+      const intro =
+        customMessage ||
+        'Baixe o aplicativo completo para liberar login, cadastro, favoritos e solicitações de reserva.';
       const stepsHtml = isIos
         ? `
           <ol class="pwa-ios-steps">
@@ -1941,7 +1961,7 @@
         <div class="explore-region" style="margin-bottom: 4px;">Aplicativo completo</div>
         <h3 class="detail-section-title" style="font-size: 26px; margin-bottom: 6px;">Instalar Kaya Mundi</h3>
         <p style="font-size: 13px; color: var(--ink-secondary); line-height: 1.45;">
-          Tenha acesso rápido ao seu login, favoritos e solicitações de viagem direto da tela inicial.
+          ${escapeHtml(intro)}
         </p>
         ${stepsHtml}
         <button class="btn-reserve" style="width: 100%;" type="button" id="closePwaSheetBtn">Entendi</button>
@@ -1952,7 +1972,7 @@
       if (closeBtn) closeBtn.addEventListener('click', closeSheet);
     }
 
-    async function handleInstallClick() {
+    async function handleInstallClick(customMessage) {
       if (deferredPrompt) {
         deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
@@ -1962,8 +1982,10 @@
         }
         return;
       }
-      openManualInstallSheet();
+      openManualInstallSheet(typeof customMessage === 'string' ? customMessage : '');
     }
+
+    triggerPwaInstall = handleInstallClick;
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -1974,11 +1996,12 @@
     window.addEventListener('appinstalled', () => {
       deferredPrompt = null;
       hideInstallUi();
-      showToast('Kaya Mundi instalado com sucesso!');
+      showToast('Kaya Mundi instalado! Abra pelo ícone na tela inicial para liberar sua conta.');
     });
 
-    installBtn.addEventListener('click', handleInstallClick);
-    if (desktopBtn) desktopBtn.addEventListener('click', handleInstallClick);
+    installBtn.addEventListener('click', () => handleInstallClick());
+    if (desktopBtn) desktopBtn.addEventListener('click', () => handleInstallClick());
+    if (navInstallBtn) navInstallBtn.addEventListener('click', () => handleInstallClick());
 
     if (dismissBtn) {
       dismissBtn.addEventListener('click', () => {
@@ -1987,10 +2010,8 @@
       });
     }
 
-    // Se veio do site prévia (?instalar=1) ou está no iOS Safari, exibe o convite imediatamente
-    if (wantsInstallFromPreview || isIos) {
-      showInstallUi(wantsInstallFromPreview);
-    }
+    // No modo prévia (navegador), sempre exibe o convite de instalação
+    showInstallUi(wantsInstallFromPreview);
   }
 
   initPwaInstall();
