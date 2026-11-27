@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaya-mundi-pwa-v1';
+const CACHE_NAME = 'kaya-mundi-pwa-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -53,20 +53,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets locais: stale-while-revalidate
+  // Assets locais: network-first com fallback para cache (garante atualizações imediatas)
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });

@@ -1937,18 +1937,68 @@ img {
   }
 }
 
-/* Preview vs Installed PWA Mode */
-body.is-preview-mode .nav-item[data-tab="trips"],
-body.is-preview-mode .nav-item[data-tab="favorites"],
-body.is-preview-mode .nav-item[data-tab="profile"],
-body.is-preview-mode .fav-btn,
-body.is-preview-mode [data-detail-fav],
-body.is-preview-mode [data-action="open-auth"] {
-  display: none;
+/* Home PWA Install CTA */
+.home-install-card {
+  width: 100%;
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--ink-primary) 0%, var(--accent-olive) 100%);
+  color: #FAF8F4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  box-shadow: var(--shadow-soft);
 }
 
-body:not(.is-preview-mode) .nav-item--install {
-  display: none;
+.home-install-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.home-install-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(250, 248, 244, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FAF8F4;
+}
+
+.home-install-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-install-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home-install-text span {
+  font-size: 11.5px;
+  color: rgba(250, 248, 244, 0.78);
+  line-height: 1.25;
+}
+
+.home-install-pill {
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--accent-terra);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
 /* PWA Install Banner */

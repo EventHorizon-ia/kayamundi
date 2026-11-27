@@ -49,7 +49,6 @@
   const els = {
     desktopStage: document.getElementById('desktopStage'),
     toggleFrameBtn: document.getElementById('toggleFrameBtn'),
-    quickLencoisBtn: document.getElementById('quickLencoisBtn'),
     screenContainer: document.getElementById('screenContainer'),
     authOverlay: document.getElementById('authOverlay'),
     detailOverlay: document.getElementById('detailOverlay'),
@@ -214,6 +213,10 @@
   }
 
   function requireAuth(pendingTab = null, reason = 'Faça login para acessar sua área exclusiva Kaya Mundi.') {
+    if (!isPwaInstalled) {
+      openAuth('login', 'Baixe o app completo para ver suas viagens, favoritos, perfil e fazer reservas.');
+      return false;
+    }
     if (state.session) return true;
     state.authPendingTab = pendingTab;
     closeDetail();
@@ -841,6 +844,25 @@
           <span class="search-trigger-sub">Destinos, expedições autorais ou experiências</span>
         </div>
       </button>
+
+      ${
+        !isPwaInstalled
+          ? `
+        <button class="home-install-card" type="button" data-action="install-pwa">
+          <div class="home-install-left">
+            <span class="home-install-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+            </span>
+            <div class="home-install-text">
+              <strong>Baixar app completo</strong>
+              <span>Libere cadastro, favoritos e solicitações</span>
+            </div>
+          </div>
+          <span class="home-install-pill">Baixar</span>
+        </button>
+      `
+          : ''
+      }
 
       <section class="section-block">
         <div class="section-head">
@@ -1689,6 +1711,12 @@
       btn.addEventListener('click', () => openAuth('welcome'));
     });
 
+    els.screenContainer.querySelectorAll('[data-action="install-pwa"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (triggerPwaInstall) triggerPwaInstall();
+      });
+    });
+
     els.screenContainer.querySelectorAll('[data-action="edit-profile"]').forEach((btn) => {
       btn.addEventListener('click', openEditProfileSheet);
     });
@@ -1836,13 +1864,6 @@
     });
   }
 
-  if (els.quickLencoisBtn) {
-    els.quickLencoisBtn.addEventListener('click', () => {
-      closeAuth();
-      renderDetail('lencois-maranhenses');
-    });
-  }
-
   async function initApp() {
     renderCurrentTab();
 
@@ -1905,7 +1926,6 @@
     const installBtn = document.getElementById('pwaInstallBtn');
     const dismissBtn = document.getElementById('pwaInstallDismiss');
     const desktopBtn = document.getElementById('desktopInstallBtn');
-    const navInstallBtn = document.getElementById('navInstallBtn');
     if (!banner || !installBtn) return;
 
     // Já está rodando instalado como PWA: mantém botões ocultos
@@ -1939,40 +1959,67 @@
     function openManualInstallSheet(customMessage) {
       const intro =
         customMessage ||
-        'Baixe o aplicativo completo para liberar login, cadastro, favoritos e solicitações de reserva.';
-      const stepsHtml = isIos
-        ? `
-          <ol class="pwa-ios-steps">
-            <li>Toque no ícone <strong>Compartilhar</strong> (quadrado com seta para cima) na barra do Safari.</li>
-            <li>Role as opções e toque em <strong>Adicionar à Tela de Início</strong>.</li>
-            <li>Confirme tocando em <strong>Adicionar</strong> no canto superior direito.</li>
-          </ol>
-        `
-        : `
-          <ol class="pwa-ios-steps">
-            <li>Abra o menu do navegador (<strong>⋮</strong> no canto superior direito).</li>
-            <li>Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
-            <li>Confirme para criar o ícone do <strong>Kaya Mundi</strong> no seu aparelho.</li>
-          </ol>
-        `;
+        'Baixe o app completo para liberar cadastro, favoritos, minhas viagens e solicitações de reserva.';
+      const hasNativePrompt = Boolean(deferredPrompt);
+      const stepsHtml = hasNativePrompt
+        ? ''
+        : isIos
+          ? `
+            <ol class="pwa-ios-steps">
+              <li>Toque no ícone <strong>Compartilhar</strong> (quadrado com seta para cima) na barra do Safari.</li>
+              <li>Role as opções e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+              <li>Confirme tocando em <strong>Adicionar</strong> no canto superior direito.</li>
+            </ol>
+          `
+          : `
+            <ol class="pwa-ios-steps">
+              <li>Abra o menu do navegador (<strong>⋮</strong> no canto superior direito).</li>
+              <li>Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+              <li>Confirme para criar o ícone do <strong>Kaya Mundi</strong> no seu aparelho.</li>
+            </ol>
+          `;
 
       els.bottomSheet.innerHTML = `
         <div class="sheet-handle"></div>
         <div class="explore-region" style="margin-bottom: 4px;">Aplicativo completo</div>
-        <h3 class="detail-section-title" style="font-size: 26px; margin-bottom: 6px;">Instalar Kaya Mundi</h3>
-        <p style="font-size: 13px; color: var(--ink-secondary); line-height: 1.45;">
+        <h3 class="detail-section-title" style="font-size: 26px; margin-bottom: 6px;">Baixar app completo</h3>
+        <p style="font-size: 13px; color: var(--ink-secondary); line-height: 1.45; margin-bottom: 14px;">
           ${escapeHtml(intro)}
         </p>
         ${stepsHtml}
-        <button class="btn-reserve" style="width: 100%;" type="button" id="closePwaSheetBtn">Entendi</button>
+        ${
+          hasNativePrompt
+            ? `<button class="btn-reserve" style="width: 100%;" type="button" id="sheetNativeInstallBtn">Baixar app completo</button>`
+            : `<button class="btn-reserve" style="width: 100%;" type="button" id="closePwaSheetBtn">Entendi</button>`
+        }
       `;
       els.sheetBackdrop.classList.add('is-open');
       els.sheetBackdrop.setAttribute('aria-hidden', 'false');
+
+      const nativeBtn = document.getElementById('sheetNativeInstallBtn');
+      if (nativeBtn) {
+        nativeBtn.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          const choice = await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          closeSheet();
+          if (choice && choice.outcome === 'accepted') {
+            hideInstallUi();
+          }
+        });
+      }
+
       const closeBtn = document.getElementById('closePwaSheetBtn');
       if (closeBtn) closeBtn.addEventListener('click', closeSheet);
     }
 
     async function handleInstallClick(customMessage) {
+      const msg = typeof customMessage === 'string' ? customMessage : '';
+      if (msg) {
+        openManualInstallSheet(msg);
+        return;
+      }
       if (deferredPrompt) {
         deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
@@ -1982,7 +2029,7 @@
         }
         return;
       }
-      openManualInstallSheet(typeof customMessage === 'string' ? customMessage : '');
+      openManualInstallSheet('');
     }
 
     triggerPwaInstall = handleInstallClick;
@@ -2001,7 +2048,6 @@
 
     installBtn.addEventListener('click', () => handleInstallClick());
     if (desktopBtn) desktopBtn.addEventListener('click', () => handleInstallClick());
-    if (navInstallBtn) navInstallBtn.addEventListener('click', () => handleInstallClick());
 
     if (dismissBtn) {
       dismissBtn.addEventListener('click', () => {
