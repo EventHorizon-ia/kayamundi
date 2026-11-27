@@ -18,3 +18,55 @@ Each project is developed according to the client's needs, focusing on usability
 | **Beatriz Scarlatti Beauty** | Website for a beauty and aesthetics business. | [Visit Website](https://beatriz-scarlatti-beatriz-scarlatti.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/beatriz-scarlatti) |
 | **Dona Lu** | Website for a homemade food and dessert business. | [Visit Website](https://dona-lu-website.vercel.app/) | [GitHub](https://github.com/EventHorizon-ia/dona-lu) |
 | **Kaya Mundi** | Travel platform with destination discovery, customer accounts, and personalized travel experiences. | [Visit Website](https://kayamundi.vercel.app/) | [GitHub](https://github.com/EventHorizon
+
+Services
+
+Institutional websites
+
+Landing pages
+
+Business websites
+
+Web applications
+
+Professional portfolios
+
+Responsive interfaces
+
+Backend and database integration
+
+Website maintenance and improvements
+
+Technologies
+
+The technologies used vary according to each project's requirements.
+
+Frontend: HTML5, CSS3, JavaScript
+
+Backend: Supabase, PostgreSQL, REST APIs
+
+Development: Git, GitHub
+
+Deployment: Vercel
+
+Development Principles
+
+Our development process prioritizes:
+
+Responsive and accessible interfaces
+
+Clean and maintainable code
+
+Consistent visual identity
+
+Performance and usability
+
+Solutions tailored to business requirements
+
+Organization
+
+EventHorizon AI
+
+A collaborative development initiative building websites, applications, and digital products for businesses.
+
+EventHorizon AI — Building digital experiences for businesses.
