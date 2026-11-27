@@ -1,12 +1,12 @@
-window.KAYA_DATA = {
+﻿window.KAYA_DATA = {
   regions: [
     'Todos',
     'Brasil',
     'América do Sul',
-    'América do Norte',
-    'Europa',
-    'Ásia',
+    'América Central',
     'África',
+    'Ásia',
+    'Europa',
     'Oriente Médio',
     'Oceania'
   ],
@@ -16,9 +16,297 @@ window.KAYA_DATA = {
     'Cultura',
     'Gastronomia',
     'Aventura',
-    'Relaxamento'
+    'Relaxamento',
+    'Safári'
   ],
   destinations: [
+    {
+      id: 'africa-do-sul',
+      name: 'Joanesburgo, Kruger e Cidade do Cabo',
+      country: 'África do Sul',
+      region: 'África',
+      featured: true,
+      authorial: true,
+      badge: 'Viagem Autoral',
+      days: '10 dias / 9 noites',
+      bestPeriod: 'Maio a Outubro',
+      priceFrom: 'R$ 18.517',
+      styles: ['Safári', 'Cultura', 'Natureza', 'Gastronomia'],
+      shortDesc: 'A história de Joanesburgo, os safáris do Kruger e a Cidade do Cabo, com Table Mountain, o Cabo da Boa Esperança e a rota dos vinhos.',
+      heroImage: 'images/africa.jpg',
+      gallery: [
+        'images/africa.jpg',
+        'images/patagonia.jpg',
+        'images/atacama.jpg'
+      ],
+      experienceDesc: 'Um roteiro que reúne o melhor da África do Sul em uma única jornada: a história viva de Joanesburgo e Soweto, os safáris privativos no Parque Kruger com big five, e a deslumbrante Cidade do Cabo com Table Mountain, o Cabo da Boa Esperança e a icônica rota dos vinhos em Stellenbosch.',
+      included: [
+        'Hospedagem em hotéis e lodges selecionados',
+        'Safáris privativos no Parque Kruger',
+        'Traslados e transfers entre cidades',
+        'Passeio à Table Mountain e Cabo da Boa Esperança',
+        'Tour pela rota dos vinhos em Stellenbosch',
+        'Concierge Kaya Mundi durante toda a jornada'
+      ],
+      accommodation: {
+        title: 'Lodges no Kruger & Hotel em Cidade do Cabo',
+        desc: 'Lodges de selva com varanda privativa voltada para a savana e hotel boutique no coração de Cidade do Cabo com vista para Table Mountain.'
+      },
+      transport: {
+        title: 'Voos internos & Transfers privativos',
+        desc: 'Voo de Joanesburgo para o Kruger e transfers privativos em todas as etapas do roteiro.'
+      },
+      tours: {
+        title: 'Kruger, Soweto & Cabo da Boa Esperança',
+        desc: 'Safáris ao amanhecer e ao entardecer, visita guiada a Soweto e passeio pelo extremo sul do continente africano.'
+      },
+      itinerary: [
+        {
+          day: 'Dia 1',
+          title: 'Chegada a Joanesburgo',
+          desc: 'Recepção privativa no aeroporto OR Tambo e transfer ao hotel. Tarde livre para descanso e adaptação.'
+        },
+        {
+          day: 'Dia 2',
+          title: 'Soweto & Apartheid Museum',
+          desc: 'Tour guiado por Soweto, incluindo a casa de Mandela, e visita ao Apartheid Museum para entender a história do país.'
+        },
+        {
+          day: 'Dias 3 e 4',
+          title: 'Safáris no Parque Kruger',
+          desc: 'Dois dias de safáris ao amanhecer e ao entardecer em veículo privativo, com guide especializado na fauna africana.'
+        },
+        {
+          day: 'Dia 5',
+          title: 'Voo para Cidade do Cabo',
+          desc: 'Voo interno para a capital e tarde de chegada com passeio pelo bairro colorido de Bo-Kaap.'
+        },
+        {
+          day: 'Dias 6 e 7',
+          title: 'Table Mountain & Cabo da Boa Esperança',
+          desc: 'Subida de teleférico até o topo de Table Mountain e passeio de dia inteiro pela Península do Cabo até o extremo sul.'
+        },
+        {
+          day: 'Dia 8',
+          title: 'Rota dos Vinhos em Stellenbosch',
+          desc: 'Dia na região vitivinícola mais famosa da África do Sul, com visitas a vinícolas e almoço entre parreirais centenários.'
+        },
+        {
+          day: 'Dias 9 e 10',
+          title: 'Waterfront & Retorno',
+          desc: 'Manhã no V&A Waterfront para compras e último almoço com vista para Table Bay. Transfer ao aeroporto e embarque.'
+        }
+      ]
+    },
+    {
+      id: 'peru-lima-cusco',
+      name: 'Lima, Cusco e Machu Picchu',
+      country: 'Peru',
+      region: 'América do Sul',
+      featured: true,
+      authorial: true,
+      badge: 'Viagem Autoral',
+      days: '8 dias / 7 noites',
+      bestPeriod: 'Maio a Outubro',
+      priceFrom: 'R$ 9.207',
+      styles: ['Cultura', 'Aventura', 'Natureza', 'Gastronomia'],
+      shortDesc: 'Dois dias em Lima, a Montanha Arco-Íris e a Lagoa Humantay a partir de Cusco, o Vale Sagrado e o trem até Machu Picchu.',
+      heroImage: 'images/patagonia.jpg',
+      gallery: [
+        'images/patagonia.jpg',
+        'images/atacama.jpg',
+        'images/lencois.jpg'
+      ],
+      experienceDesc: 'Do cosmopolitismo gastronômico de Lima às ruínas incas do Vale Sagrado, passando pela Montanha Arco-Íris e chegando ao topo do mundo em Machu Picchu. Um roteiro que combina gastronomia premiada, altitude andina e uma das maravilhas do mundo moderno.',
+      included: [
+        'Hospedagem em hotéis selecionados em Lima e Cusco',
+        'Trem Vistadome até Machu Picchu',
+        'Entrada em Machu Picchu',
+        'Excursão à Montanha Arco-Íris e Lagoa Humantay',
+        'Tour gastronômico em Lima',
+        'Traslados e transfers em todas as etapas'
+      ],
+      accommodation: {
+        title: 'Hotel Boutique em Lima & Hotel em Cusco',
+        desc: 'Hotel boutique no bairro de Miraflores em Lima e hotel histórico no centro de Cusco, a poucos passos da Plaza de Armas.'
+      },
+      transport: {
+        title: 'Voo Lima–Cusco & Trem Vistadome',
+        desc: 'Voo direto entre Lima e Cusco e trem panorâmico Vistadome até Aguas Calientes, com janelas no teto para aproveitar a paisagem andina.'
+      },
+      tours: {
+        title: 'Machu Picchu, Vale Sagrado & Arco-Íris',
+        desc: 'Visita guiada às ruínas de Machu Picchu ao amanhecer, tour pelo Vale Sagrado com mercado de Pisac e excursão à Montanha Arco-Íris (Vinicunca).'
+      },
+      itinerary: [
+        {
+          day: 'Dias 1 e 2',
+          title: 'Lima — gastronomia e cultura',
+          desc: 'Chegada à capital e dois dias explorando Miraflores e Barranco, com jantar em restaurante da cena gastronômica peruana.'
+        },
+        {
+          day: 'Dia 3',
+          title: 'Voo para Cusco & aclimatação',
+          desc: 'Voo matinal para Cusco (3.400m), tarde de aclimatação com chá de coca e passeio leve pelo centro histórico.'
+        },
+        {
+          day: 'Dia 4',
+          title: 'Montanha Arco-Íris & Lagoa Humantay',
+          desc: 'Excursão às montanhas multicoloridas de Vinicunca e à lagoa turquesa de Humantay, duas das paisagens mais impressionantes dos Andes.'
+        },
+        {
+          day: 'Dia 5',
+          title: 'Vale Sagrado dos Incas',
+          desc: 'Tour pelo Vale Sagrado com paradas em Pisac, Ollantaytambo e mercados artesanais locais.'
+        },
+        {
+          day: 'Dia 6',
+          title: 'Machu Picchu',
+          desc: 'Trem Vistadome até Aguas Calientes e entrada na cidadela inca de Machu Picchu ao amanhecer com guia especializado.'
+        },
+        {
+          day: 'Dias 7 e 8',
+          title: 'Retorno a Cusco & embarque',
+          desc: 'Manhã livre em Cusco para compras e visita final à Plaza de Armas. Transfer ao aeroporto e retorno.'
+        }
+      ]
+    },
+    {
+      id: 'atacama-uyuni',
+      name: 'Atacama e Salar de Uyuni',
+      country: 'Chile / Bolívia',
+      region: 'América do Sul',
+      featured: true,
+      authorial: true,
+      badge: 'Viagem Autoral',
+      days: '10 dias / 9 noites',
+      bestPeriod: 'Março a Novembro',
+      priceFrom: 'R$ 10.157',
+      styles: ['Natureza', 'Aventura', 'Gastronomia', 'Relaxamento'],
+      shortDesc: 'Deserto do Atacama a partir de San Pedro, com lagunas de altitude, gêiseres e a travessia de 4x4 até o Salar de Uyuni, na Bolívia.',
+      heroImage: 'images/atacama.jpg',
+      gallery: [
+        'images/atacama.jpg',
+        'images/patagonia.jpg',
+        'images/lencois.jpg'
+      ],
+      experienceDesc: 'O roteiro mais completo pelos extremos do deserto sul-americano. Do Atacama chileno com seus gêiseres, lagunas de altitude e o Valle de la Luna, até a travessia épica de 4x4 pelo Salar de Uyuni boliviano, o maior espelho do mundo. Uma viagem de paisagens que desafiam a imaginação.',
+      included: [
+        'Hospedagem em hotéis e pousadas selecionados',
+        'Travessia de 4x4 pelo Salar de Uyuni',
+        'Tour noturno de observação astronômica',
+        'Visita aos gêiseres El Tatio ao amanhecer',
+        'Tour pelas lagunas de altitude com flamingos',
+        'Concierge Kaya Mundi durante toda a jornada'
+      ],
+      accommodation: {
+        title: 'Hotel de Sal no Uyuni & Hotel em San Pedro',
+        desc: 'Hotel boutique no coração de San Pedro de Atacama e hotel de sal às margens do Salar de Uyuni, uma experiência única no mundo.'
+      },
+      transport: {
+        title: 'Transfers 4x4 Privativos',
+        desc: 'Todos os deslocamentos em veículos 4x4 com motoristas-guias locais especializados no deserto.'
+      },
+      tours: {
+        title: 'Gêiseres, Valle de la Luna & Salar de Uyuni',
+        desc: 'Gêiseres El Tatio ao nascer do sol, Valle de la Luna ao entardecer e a travessia pelo Salar durante o pôr do sol para o efeito espelho perfeito.'
+      },
+      itinerary: [
+        {
+          day: 'Dias 1 e 2',
+          title: 'Chegada a San Pedro de Atacama',
+          desc: 'Voo até Calama e transfer a San Pedro. Aclimatação e primeira tarde no Valle de la Luna ao entardecer.'
+        },
+        {
+          day: 'Dias 3 e 4',
+          title: 'Gêiseres & Lagunas de altitude',
+          desc: 'Visita matinal aos gêiseres El Tatio e tour pelas lagunas de altitude com flamingos-rosa no Altiplano chileno.'
+        },
+        {
+          day: 'Dia 5',
+          title: 'Observação astronômica',
+          desc: 'O céu mais limpo do mundo. Tour noturno com telescópios profissionais no deserto mais árido do planeta.'
+        },
+        {
+          day: 'Dias 6 a 9',
+          title: 'Travessia até o Salar de Uyuni',
+          desc: 'Travessia épica de 4x4 cruzando a fronteira com a Bolívia, passando por lagunas coloridas, vulcões e chegando ao maior deserto de sal do mundo.'
+        },
+        {
+          day: 'Dia 10',
+          title: 'Retorno e embarque',
+          desc: 'Transfer de Uyuni ao aeroporto para voo de retorno ao Brasil.'
+        }
+      ]
+    },
+    {
+      id: 'cartagena-san-andres',
+      name: 'Cartagena e San Andrés',
+      country: 'Colômbia',
+      region: 'América Central',
+      featured: true,
+      authorial: true,
+      badge: 'Viagem Autoral',
+      days: '8 dias / 7 noites',
+      bestPeriod: 'Dezembro a Abril',
+      priceFrom: 'R$ 8.147',
+      styles: ['Praia', 'Cultura', 'Relaxamento', 'Gastronomia'],
+      shortDesc: 'Cartagena e seu centro amuralhado, as Ilhas do Rosário e o mar de San Andrés, ligados por um voo curto no Caribe colombiano.',
+      heroImage: 'images/oceania.jpg',
+      gallery: [
+        'images/oceania.jpg',
+        'images/africa.jpg',
+        'images/lencois.jpg'
+      ],
+      experienceDesc: 'O Caribe colombiano em duas experiências complementares: a beleza histórica de Cartagena das Índias, com suas ruas de casarões coloniais e a muralha espanhola do século XVI, e as águas turquesas de San Andrés, o mar mais transparente da Colômbia, ligados por um voo de menos de uma hora.',
+      included: [
+        'Hospedagem em hotel boutique em Cartagena e resort em San Andrés',
+        'Passeio de barco às Ilhas do Rosário',
+        'Tour pelo centro histórico amuralhado de Cartagena',
+        'Voo interno Cartagena–San Andrés',
+        'Traslados em todas as etapas',
+        'Concierge Kaya Mundi durante toda a jornada'
+      ],
+      accommodation: {
+        title: 'Hotel Boutique em Cartagena & Resort em San Andrés',
+        desc: 'Hotel boutique dentro da muralha histórica de Cartagena e resort à beira-mar em San Andrés com acesso direto ao Caribe.'
+      },
+      transport: {
+        title: 'Voo interno & Transfers privativos',
+        desc: 'Voo direto de Cartagena a San Andrés e transfers privativos do aeroporto ao hotel em ambas as cidades.'
+      },
+      tours: {
+        title: 'Ilhas do Rosário & Mar de Sete Cores',
+        desc: 'Passeio de lancha pelas Ilhas do Rosário com snorkeling e almoço em ilha, e mergulho no "mar de sete cores" de San Andrés.'
+      },
+      itinerary: [
+        {
+          day: 'Dias 1 e 2',
+          title: 'Chegada a Cartagena',
+          desc: 'Chegada à cidade colonial e passeio pelo centro histórico amuralhado, com jantar na muralha ao entardecer.'
+        },
+        {
+          day: 'Dia 3',
+          title: 'Ilhas do Rosário',
+          desc: 'Passeio de barco ao arquipélago das Ilhas do Rosário, com snorkeling em corais e almoço de frutos do mar.'
+        },
+        {
+          day: 'Dia 4',
+          title: 'Voo para San Andrés',
+          desc: 'Voo matinal de Cartagena a San Andrés e tarde de chegada na praia de Spratt Bight.'
+        },
+        {
+          day: 'Dias 5 e 6',
+          title: 'San Andrés — mar de sete cores',
+          desc: 'Dois dias livres nas praias e recifes de San Andrés, com mergulho no "hoyo soplador" e passeio a Johnny Cay.'
+        },
+        {
+          day: 'Dias 7 e 8',
+          title: 'Última manhã & Retorno',
+          desc: 'Manhã livre e transfer ao aeroporto para voo de retorno ao Brasil.'
+        }
+      ]
+    },
     {
       id: 'lencois-maranhenses',
       name: 'Lençóis Maranhenses',
@@ -27,495 +315,272 @@ window.KAYA_DATA = {
       featured: true,
       authorial: true,
       badge: 'Viagem Autoral',
-      days: '6 dias / 5 noites',
+      days: '7 dias / 6 noites',
       bestPeriod: 'Maio a Setembro',
-      priceFrom: 'R$ 12.800',
+      priceFrom: 'R$ 4.917',
       styles: ['Praia', 'Natureza', 'Aventura', 'Relaxamento'],
-      shortDesc: 'Dunas brancas esculpidas pelo vento e lagoas cristalinas em ritmo privativo entre Barreirinhas, Atins e Santo Amaro.',
+      shortDesc: 'São Luís, Barreirinhas e Atins, com as lagoas entre as dunas, o Rio Preguiças de lancha e a revoada dos guarás no fim da tarde.',
       heroImage: 'images/lencois.jpg',
       gallery: [
         'images/lencois.jpg',
-        'images/oceania.jpg',
-        'images/atacama.jpg'
+        'images/atacama.jpg',
+        'images/oceania.jpg'
       ],
-      experienceDesc:
-        'Uma travessia desenhada para revelar o lado mais íntimo e silencioso dos Lençóis Maranhenses. Longe das rotas convencionais, você navega pelo Rio Preguiças em lancha privativa, percorre dunas douradas ao entardecer em veículos 4x4 exclusivos e se hospeda em pousadas boutique de arquitetura autoral em Atins e Santo Amaro.',
+      experienceDesc: 'As dunas brancas dos Lençóis Maranhenses formam um dos cenários mais únicos do mundo — um deserto de areia fina pontilhado por lagoas cristalinas de água da chuva. O roteiro inclui São Luís colonial, a travessia pelo Rio Preguiças em lancha até Atins e a revoada dos guarás no entardecer.',
       included: [
         'Hospedagem em pousadas boutique selecionadas',
         'Veículo 4x4 privativo com motorista-guia local',
-        'Sobrevoo panorâmico pelos Lençóis (opcional incluso na curadoria)',
-        'Café da manhã regional e experiências gastronômicas',
         'Lancha privativa pelo Rio Preguiças',
+        'Café da manhã regional em todas as pousadas',
+        'Tour pela São Luís histórica',
         'Concierge Kaya Mundi 24h durante toda a jornada'
       ],
       accommodation: {
-        title: 'Vila Aty Lodge & Rancho das Dunas',
-        desc: 'Suítes espaçosas com varanda privativa, tecidos naturais, piscina cercada por cajueiros e acesso privilegiado às lagoas mais tranquilas.'
+        title: 'Pousadas boutique em Barreirinhas e Atins',
+        desc: 'Pousadas de arquitetura regional com suítes confortáveis, varanda privativa e acesso privilegiado às lagoas mais tranquilas.'
       },
       transport: {
         title: 'Transfers 4x4 Privativos & Lancha Exclusiva',
-        desc: 'Recepção no aeroporto de São Luís com traslado privativo até Barreirinhas, travessias de lancha e deslocamentos internos em Toyota Hilux 4x4.'
+        desc: 'Recepção no aeroporto de São Luís com traslado privativo até Barreirinhas, travessias de lancha e deslocamentos internos em 4x4.'
       },
       tours: {
-        title: 'Lagoas Secretas, Atins & Pôr do Sol nas Dunas',
-        desc: 'Caminhadas guiadas na Lagoa Bonita e Lagoa da Gaivota, parada para ostras frescas no Canto do Atins e contemplação astronômica sob o céu do sertão.'
+        title: 'Lagoas Secretas, Atins & Revoada dos Guarás',
+        desc: 'Caminhadas guiadas pelas lagoas entre as dunas, passeio de lancha pelo Rio Preguiças e contemplação da revoada dos guarás ao entardecer.'
       },
       itinerary: [
         {
           day: 'Dia 1',
-          title: 'Chegada a São Luís e rumo a Santo Amaro',
-          desc: 'Recepção privativa no aeroporto e traslado panorâmico até Santo Amaro. Check-in em pousada boutique e primeiro banho de fim de tarde na Lagoa da Gaivota.'
+          title: 'Chegada a São Luís',
+          desc: 'Recepção privativa no aeroporto e passeio pelo centro histórico de São Luís, com seus azulejos portugueses e casarões coloniais.'
         },
         {
           day: 'Dia 2',
-          title: 'Lagoas da Betânia e pôr do sol exclusivo',
-          desc: 'Expedição em 4x4 pelas dunas isoladas de Santo Amaro com piquenique artesanal preparado especialmente para o entardecer.'
+          title: 'Transfer a Barreirinhas & primeiras lagoas',
+          desc: 'Transfer privativo de São Luís a Barreirinhas e primeira excursão às lagoas Azul e Bonita ao entardecer.'
         },
         {
           day: 'Dia 3',
+          title: 'Dunas & Lagoa da Gaivota',
+          desc: 'Expedição em 4x4 pelas dunas mais isoladas dos Lençóis com piquenique artesanal ao entardecer na Lagoa da Gaivota.'
+        },
+        {
+          day: 'Dia 4',
           title: 'Travessia pelo Rio Preguiças até Atins',
           desc: 'Navegação privativa por manguezais e igarapés com paradas em Vassouras e no farol de Mandacaru antes de chegar ao vilarejo pé na areia de Atins.'
         },
         {
-          day: 'Dia 4',
-          title: 'Canto do Atins & Gastronomia caiçara',
-          desc: 'Manhã livre para kitesurf ou descanso na praia. À tarde, caminhada leve até as lagoas escondidas e almoço memorável com camarões grelhados.'
-        },
-        {
           day: 'Dia 5',
-          title: 'Barreirinhas e sobrevoo panorâmico',
-          desc: 'Voo cênico de 30 minutos sobre a imensidão geométrica das dunas e lagoas, seguido de jantar de despedida sob as estrelas.'
+          title: 'Canto do Atins & Revoada dos Guarás',
+          desc: 'Manhã livre para descanso na praia. À tarde, caminhada até as lagoas escondidas e espera pela famosa revoada dos guarás ao entardecer.'
         },
         {
-          day: 'Dia 6',
-          title: 'Retorno a São Luís com curadoria cultural',
-          desc: 'Café da manhã sem pressa, traslado privativo a São Luís e breve passeio guiado pelo centro histórico de azulejos portugueses antes do embarque.'
+          day: 'Dias 6 e 7',
+          title: 'Retorno a Barreirinhas & São Luís',
+          desc: 'Retorno de lancha, última manhã em Barreirinhas e transfer a São Luís para o voo de volta.'
         }
       ]
     },
     {
-      id: 'atacama-uyuni',
-      name: 'Deserto do Atacama',
-      country: 'Chile',
-      region: 'América do Sul',
-      featured: true,
+      id: 'amazonia-alter-do-chao',
+      name: 'Amazônia e Alter do Chão',
+      country: 'Amazonas e Pará, Brasil',
+      region: 'Brasil',
+      featured: false,
       authorial: true,
       badge: 'Viagem Autoral',
-      days: '7 dias / 6 noites',
-      bestPeriod: 'Março a Novembro',
-      priceFrom: 'R$ 24.500',
-      styles: ['Natureza', 'Aventura', 'Gastronomia', 'Relaxamento'],
-      shortDesc: 'Salares espelhados, vulcões andinos e observação de estrelas com hospedagem em lodge de arquitetura sustentável.',
-      heroImage: 'images/atacama.jpg',
-      gallery: [
-        'images/atacama.jpg',
-        'images/patagonia.jpg',
-        'images/lencois.jpg'
-      ],
-      experienceDesc:
-        'Uma imersão sensorial no deserto mais árido e poético do planeta. Combinamos expedições privativas ao nascer do sol nos Gêiseres del Tatio com degustações de vinhos de altitude e noites de observação astronômica guiadas por astrofísicos.',
-      included: [
-        '6 noites em lodge all-inclusive de design autoral',
-        'Expedições privativas com guia especialista em geologia andina',
-        'Gastronomia contemporânea com ingredientes do altiplano',
-        'Sessão privativa de astronomia e spa termal'
-      ],
-      accommodation: {
-        title: 'Awasi Atacama / Tierra Atacama',
-        desc: 'Vilas em adobe e pedra vulcânica com terraço privativo, lareira externa e vista direta para o Vulcão Licancabur.'
-      },
-      transport: {
-        title: 'Transfers privativos de Calama & 4x4 equipado',
-        desc: 'Frota própria com oxigênio de bordo, climatização e flexibilidade total de horários.'
-      },
-      tours: {
-        title: 'Lagunas Altiplânicas, Salar de Tara & Termas de Puritama',
-        desc: 'Roteiros ajustados à sua aclimatação para vivenciar o deserto sem pressa e sem multidões.'
-      },
-      itinerary: [
-        {
-          day: 'Dia 1',
-          title: 'Chegada a San Pedro de Atacama',
-          desc: 'Recepção em Calama, boas-vindas no lodge e passeio leve ao Vale da Lua para o primeiro pôr do sol andino.'
-        },
-        {
-          day: 'Dia 2',
-          title: 'Salar de Atacama e Lagoas Escondidas',
-          desc: 'Flutuação nas águas hipersalinas de Baltinache e observação de flamingos ao entardecer.'
-        },
-        {
-          day: 'Dia 3',
-          title: 'Lagunas Altiplânicas Miscanti e Miñiques',
-          desc: 'Subida gradual até os 4.200 metros de altitude com almoço ao ar livre cercado por vulcões.'
-        },
-        {
-          day: 'Dia 4',
-          title: 'Gêiseres del Tatio e Termas de Puritama',
-          desc: 'Amanhecer entre fumarolas geotérmicas seguido de relaxamento em piscinas naturais aquecidas.'
-        },
-        {
-          day: 'Dia 5',
-          title: 'Observatório privado & Dia livre no Spa',
-          desc: 'Massagem com pedras vulcânicas e sessão exclusiva sob um dos céus mais limpos do mundo.'
-        }
-      ]
-    },
-    {
-      id: 'patagonia-torres',
-      name: 'Patagônia Chilena',
-      country: 'Torres del Paine, Chile',
-      region: 'América do Sul',
-      featured: true,
-      authorial: true,
-      badge: 'Expedição Kaya',
-      days: '7 dias / 6 noites',
-      bestPeriod: 'Outubro a Abril',
-      priceFrom: 'R$ 29.900',
+      days: '11 dias / 10 noites',
+      bestPeriod: 'Junho a Novembro',
+      priceFrom: 'R$ 7.837',
       styles: ['Natureza', 'Aventura', 'Relaxamento'],
-      shortDesc: 'Montanhas de granito, glaciares milenares e cavalgadas pelos pampas com conforto de eco-lodge cinco estrelas.',
-      heroImage: 'images/patagonia.jpg',
-      gallery: [
-        'images/patagonia.jpg',
-        'images/atacama.jpg',
-        'images/africa.jpg'
-      ],
-      experienceDesc:
-        'Desenhada para viajantes que buscam a força bruta dos Andes austrais aliada ao aconchego de lareiras acesas, vinhos chilenos selecionados e guias de montanha dedicados.',
-      included: [
-        'Eco-lodge frente ao Lago Sarmiento ou Lago Pehoé',
-        'Guias privados para trilhas e cavalgadas',
-        'Navegação até o Glaciar Grey',
-        'Pensão completa com carta de vinhos premium'
-      ],
-      accommodation: {
-        title: 'Tierra Patagonia Hotel & Spa',
-        desc: 'Arquitetura premiada em madeira lenga integrada à paisagem, com spa panorâmico voltado para os Cuernos del Paine.'
-      },
-      transport: {
-        title: 'Voos para Puerto Natales & Veículos 4x4',
-        desc: 'Logística coordenada porta a porta entre Santiago e o parque nacional.'
-      },
-      tours: {
-        title: 'Base das Torres, Mirador Cóndor & Glaciar Grey',
-        desc: 'Trilhas personalizadas por nível de preparo físico, com opções contemplativas ou de trekking intenso.'
-      },
-      itinerary: [
-        {
-          day: 'Dia 1',
-          title: 'Puerto Natales e chegada ao Parque',
-          desc: 'Travessia pela estepe patagônica com avistamento de guanacos e check-in com vista frontal para as torres.'
-        },
-        {
-          day: 'Dia 2',
-          title: 'Navegação pelo Lago Grey',
-          desc: 'Aproximação da parede azul do glaciar em catamarã e caminhada pela península.'
-        },
-        {
-          day: 'Dia 3',
-          title: 'Trilha Base das Torres ou Mirador Cuernos',
-          desc: 'Dia completo de expedição com piquenique de montanha e retorno para sauna e jacuzzi.'
-        }
-      ]
-    },
-    {
-      id: 'africa-do-sul',
-      name: 'Safári & Cidade do Cabo',
-      country: 'África do Sul',
-      region: 'África',
-      featured: true,
-      authorial: false,
-      badge: 'Curadoria Privativa',
-      days: '9 dias / 8 noites',
-      bestPeriod: 'Maio a Outubro',
-      priceFrom: 'R$ 36.400',
-      styles: ['Natureza', 'Aventura', 'Gastronomia', 'Cultura'],
-      shortDesc: 'Lodges intimistas na reserva Sabi Sands combinados com vinícolas de Franschhoek e a energia vibrante de Cape Town.',
+      shortDesc: 'Amazônia a partir de Manaus, com dias em pousada de selva, e as praias de rio de Alter do Chão, no Tapajós.',
       heroImage: 'images/africa.jpg',
       gallery: [
         'images/africa.jpg',
-        'images/toscana.jpg',
-        'images/patagonia.jpg'
-      ],
-      experienceDesc:
-        'A união perfeita entre vida selvagem em reservas privadas sem cercas e a sofisticação gastronômica da região vinícola sul-africana.',
-      included: [
-        '4 noites em tented lodge de luxo em Sabi Sands',
-        '4 noites em hotel boutique em Cape Town & Winelands',
-        'Dois safáris diários em Land Rover aberta com tracker',
-        'Degustações privadas em vinícolas históricas'
-      ],
-      accommodation: {
-        title: 'Singita / Lion Sands & Ellerman House',
-        desc: 'Suítes sobre decks elevados na savana e mansão clássica debruçada sobre o Atlântico.'
-      },
-      transport: {
-        title: 'Voos regionais fretados & Motorista particular',
-        desc: 'Pousos diretos na pista da reserva para máximo aproveitamento de tempo.'
-      },
-      tours: {
-        title: 'Big Five, Table Mountain & Cabo da Boa Esperança',
-        desc: 'Experiências exclusivas com sommeliers, historiadores e rangers experientes.'
-      },
-      itinerary: [
-        {
-          day: 'Dia 1',
-          title: 'Chegada a Cape Town & Table Mountain',
-          desc: 'Subida privativa no fim da tarde e jantar no V&A Waterfront.'
-        },
-        {
-          day: 'Dia 2',
-          title: 'Vinícolas de Stellenbosch e Franschhoek',
-          desc: 'Harmonização de vinhos e almoço fazenda-à-mesa.'
-        },
-        {
-          day: 'Dia 3',
-          title: 'Voo para a savana de Sabi Sands',
-          desc: 'Primeiro game drive ao pôr do sol com drinque no meio da savana.'
-        }
-      ]
-    },
-    {
-      id: 'toscana-italia',
-      name: 'Toscana & Val d’Orcia',
-      country: 'Itália',
-      region: 'Europa',
-      featured: false,
-      authorial: false,
-      badge: 'Cultura & Vinho',
-      days: '8 dias / 7 noites',
-      bestPeriod: 'Abril a Outubro',
-      priceFrom: 'R$ 31.200',
-      styles: ['Cultura', 'Gastronomia', 'Relaxamento'],
-      shortDesc: 'Vilas medievais, caça às trufas, degustações de Brunello di Montalcino e estadia em tenuta histórica.',
-      heroImage: 'images/toscana.jpg',
-      gallery: [
-        'images/toscana.jpg',
-        'images/kyoto.jpg',
-        'images/lencois.jpg'
-      ],
-      experienceDesc:
-        'Viva a arte do dolce far niente entre colinas de ciprestes, aulas privadas de culinária com chefs locais e acesso a adegas familiares centenárias.',
-      included: [
-        'Hospedagem em tenuta histórica restaurada',
-        'Motorista privativo em Mercedes Classe V',
-        'Caça às trufas brancas com almoço harmonizado',
-        'Acesso exclusivo a palácios em Florença e Siena'
-      ],
-      accommodation: {
-        title: 'Rosewood Castiglion del Bosco',
-        desc: 'Propriedade de 5.000 acres com vinhedos próprios, piscina infinita e suítes em pedra toscana.'
-      },
-      transport: {
-        title: 'Transfer privativo & Carro clássico opcional',
-        desc: 'Deslocamentos fluidos entre Florença, Chianti e Val d’Orcia.'
-      },
-      tours: {
-        title: 'Montalcino, Pienza & Arte Renascentista',
-        desc: 'Curadoria cultural longe das filas, com historiadores de arte em português.'
-      },
-      itinerary: [
-        {
-          day: 'Dia 1',
-          title: 'Florença íntima & Jantar em palácio',
-          desc: 'Visita privada após o horário de fechamento e boas-vindas gastronômicas.'
-        },
-        {
-          day: 'Dia 2',
-          title: 'Rumo a Val d’Orcia e Montalcino',
-          desc: 'Parada em vinícola familiar e tarde de descanso entre olivais.'
-        }
-      ]
-    },
-    {
-      id: 'kyoto-japao',
-      name: 'Kyoto & Alpes Japoneses',
-      country: 'Japão',
-      region: 'Ásia',
-      featured: false,
-      authorial: true,
-      badge: 'Imersão Cultural',
-      days: '10 dias / 9 noites',
-      bestPeriod: 'Março a Maio e Outubro a Novembro',
-      priceFrom: 'R$ 42.000',
-      styles: ['Cultura', 'Gastronomia', 'Natureza', 'Relaxamento'],
-      shortDesc: 'Ryokans tradicionais com onsen privativo, cerimônia do chá com mestres e gastronomia kaiseki em Kyoto.',
-      heroImage: 'images/kyoto.jpg',
-      gallery: [
-        'images/kyoto.jpg',
-        'images/toscana.jpg',
+        'images/lencois.jpg',
         'images/oceania.jpg'
       ],
-      experienceDesc:
-        'Um mergulho silencioso na estética wabi-sabi do Japão: jardins de musgo ao amanhecer, trens-bala em primeira classe e noites em ryokans centenários.',
+      experienceDesc: 'A maior floresta tropical do mundo em sua versão mais completa. Da selva densa em volta de Manaus, com canoagem e focagem de jacaré, às praias brancas de rio de Alter do Chão no Tapajós — dois destinos amazônicos com personalidades únicas em um único roteiro.',
       included: [
-        'Estadia em Ryokan com águas termais onsen',
-        'JR Pass Green Car (primeira classe)',
-        'Cerimônia do chá privativa em Gion',
-        'Guia bilíngue especialista em cultura nipônica'
+        'Hospedagem em pousada de selva e hotel em Alter do Chão',
+        'Canoagem pelos igarapés da floresta',
+        'Focagem de jacaré ao entardecer',
+        'Visita a comunidades ribeirinhas',
+        'Passeio pelas praias do Rio Tapajós',
+        'Voo interno Manaus–Santarém'
       ],
       accommodation: {
-        title: 'Aman Kyoto & Hoshinoya',
-        desc: 'Pavilhões minimalistas cercados por floresta de cedros e riachos naturais.'
+        title: 'Pousada de Selva & Hotel em Alter do Chão',
+        desc: 'Pousada de selva a 60km de Manaus com chalés sobre palafitas na beira do rio e hotel boutique em Alter do Chão com vista para o Tapajós.'
       },
       transport: {
-        title: 'Shinkansen Green Car & Motorista em Kyoto',
-        desc: 'Conexões pontuais com serviço de despacho de bagagens entre hotéis.'
+        title: 'Transfer fluvial & Voo interno',
+        desc: 'Barco privativo de Manaus à pousada de selva e voo interno de Manaus a Santarém para a etapa em Alter do Chão.'
       },
       tours: {
-        title: 'Arashiyama ao amanhecer, Nara & Mercado Nishiki',
-        desc: 'Visitas fora do horário comercial para vivenciar templos em silêncio.'
+        title: 'Selva Amazônica, Jacarés & Praias do Tapajós',
+        desc: 'Caminhadas guiadas na floresta, encontro com boto-cor-de-rosa, focagem de jacaré à noite e mergulho nas praias cristalinas do Rio Tapajós.'
       },
       itinerary: [
         {
           day: 'Dia 1',
-          title: 'Chegada a Kyoto & Jantar Kaiseki',
-          desc: 'Recepção na estação e imersão imediata na hospitalidade omotenashi.'
+          title: 'Chegada a Manaus',
+          desc: 'Recepção e visita ao Teatro Amazonas e ao Mercado Adolpho Lisboa. Transfer fluvial à pousada de selva.'
         },
         {
-          day: 'Dia 2',
-          title: 'Bosque de Bambu e Templos Zen',
-          desc: 'Caminhada matinal às 6h30 antes da abertura ao público geral.'
+          day: 'Dias 2 a 5',
+          title: 'Pousada de Selva',
+          desc: 'Quatro dias na floresta amazônica: canoagem nos igarapés, caminhadas guiadas, focagem de jacaré e visita a comunidades ribeirinhas.'
+        },
+        {
+          day: 'Dia 6',
+          title: 'Voo para Santarém & Alter do Chão',
+          desc: 'Retorno a Manaus e voo para Santarém. Transfer a Alter do Chão e primeiro contato com o "Caribe amazônico".'
+        },
+        {
+          day: 'Dias 7 a 10',
+          title: 'Alter do Chão & Rio Tapajós',
+          desc: 'Quatro dias nas praias brancas de rio, com passeios ao Rio Arapiuns, Canal do Jari e Floresta Nacional do Tapajós.'
+        },
+        {
+          day: 'Dia 11',
+          title: 'Retorno',
+          desc: 'Transfer a Santarém para voo de retorno ao Brasil.'
         }
       ]
     },
     {
-      id: 'marrakech-deserto',
-      name: 'Marrakech & Deserto de Agafay',
-      country: 'Marrocos',
-      region: 'Oriente Médio',
+      id: 'amazonia',
+      name: 'Amazônia',
+      country: 'Amazonas, Brasil',
+      region: 'Brasil',
       featured: false,
-      authorial: false,
-      badge: 'Roteiro Sensorial',
+      authorial: true,
+      badge: 'Viagem Autoral',
       days: '7 dias / 6 noites',
-      bestPeriod: 'Março a Junho e Setembro a Novembro',
-      priceFrom: 'R$ 26.800',
-      styles: ['Cultura', 'Gastronomia', 'Aventura', 'Relaxamento'],
-      shortDesc: 'Riads secretos na Medina, hammam tradicional e noites sob tendas de luxo iluminadas por lanternas no deserto.',
-      heroImage: 'images/atacama.jpg',
+      bestPeriod: 'Junho a Novembro',
+      priceFrom: 'R$ 5.337',
+      styles: ['Natureza', 'Aventura'],
+      shortDesc: 'Manaus e três noites numa pousada de selva, com canoagem, focagem de jacaré e comunidades ribeirinhas, e um dia entre as cachoeiras de Presidente Figueiredo.',
+      heroImage: 'images/patagonia.jpg',
       gallery: [
-        'images/atacama.jpg',
+        'images/patagonia.jpg',
         'images/africa.jpg',
-        'images/toscana.jpg'
+        'images/lencois.jpg'
       ],
-      experienceDesc:
-        'Cores, especiarias e hospitalidade berbere em uma jornada que equilibra a energia dos souks com o silêncio absoluto das montanhas do Atlas.',
+      experienceDesc: 'A Amazônia em sua essência mais autêntica. Um roteiro compacto que combina Manaus com suas obras da era da borracha, dias imerso na selva em pousada sobre o rio e um dia especial nas cachoeiras e grutas de Presidente Figueiredo, a "terra das cachoeiras".',
       included: [
-        '4 noites em Riad privativo em Marrakech',
-        '2 noites em acampamento de luxo em Agafay',
-        'Personal shopper nos souks e aula de tagine',
-        'Voo de balão ao amanhecer sobre o Atlas'
+        'Hospedagem em Manaus e pousada de selva',
+        'Transfer fluvial de ida e volta à pousada',
+        'Canoagem pelos igarapés',
+        'Focagem de jacaré ao entardecer',
+        'Tour pelas cachoeiras de Presidente Figueiredo',
+        'Guia local especializado na fauna amazônica'
       ],
       accommodation: {
-        title: 'El Fenn & Scarabeo Camp',
-        desc: 'Pátios internos com azulejos zellige, piscinas esmeralda e tendas elegantes no deserto rochoso.'
+        title: 'Hotel em Manaus & Pousada de Selva',
+        desc: 'Hotel no centro de Manaus e pousada de selva com chalés à beira do rio, dentro da floresta amazônica.'
       },
       transport: {
-        title: 'VIP Fast-Track no aeroporto & 4x4 privativo',
-        desc: 'Conforto total desde o desembarque até as travessias pelo Atlas.'
+        title: 'Barco privativo à pousada de selva',
+        desc: 'Transfer fluvial de Manaus à pousada e transfer terrestre para Presidente Figueiredo.'
       },
       tours: {
-        title: 'Jardim Majorelle, Medina & Oásis do Atlas',
-        desc: 'Acesso a ateliês de artesãos e almoços em casas tradicionais.'
+        title: 'Igarapés, Jacarés & Cachoeiras de Figueiredo',
+        desc: 'Canoagem nos igarapés da floresta, encontro com botos, focagem de jacaré à noite e visita às cachoeiras e grutas de Presidente Figueiredo.'
       },
       itinerary: [
         {
           day: 'Dia 1',
-          title: 'Boas-vindas com chá de menta no Riad',
-          desc: 'Tarde de hammam aromático e jantar no terraço com vista para a Koutoubia.'
+          title: 'Chegada a Manaus',
+          desc: 'Recepção e city tour: Teatro Amazonas, Encontro das Águas e Mercado Municipal.'
+        },
+        {
+          day: 'Dias 2 a 5',
+          title: 'Pousada de Selva',
+          desc: 'Três noites imerso na Amazônia: canoagem, caminhadas noturnas, focagem de jacaré e visita a comunidade ribeirinha.'
+        },
+        {
+          day: 'Dia 6',
+          title: 'Presidente Figueiredo',
+          desc: 'Dia inteiro entre as cachoeiras, grutas e mirantes de Presidente Figueiredo, a 107km de Manaus.'
+        },
+        {
+          day: 'Dia 7',
+          title: 'Retorno',
+          desc: 'Manhã livre em Manaus e transfer ao aeroporto para voo de retorno.'
         }
       ]
     },
     {
-      id: 'bora-bora-polinesia',
-      name: 'Bora Bora & Tahiti',
-      country: 'Polinésia Francesa',
-      region: 'Oceania',
-      featured: true,
-      authorial: false,
-      badge: 'Paraíso Privativo',
-      days: '8 dias / 7 noites',
-      bestPeriod: 'Maio a Outubro',
-      priceFrom: 'R$ 48.900',
-      styles: ['Praia', 'Relaxamento', 'Natureza'],
-      shortDesc: 'Bangalôs sobre águas azul-turquesa, mergulhos em recifes de coral e jantares privativos em motus desertos.',
+      id: 'alter-do-chao',
+      name: 'Alter do Chão',
+      country: 'Pará, Brasil',
+      region: 'Brasil',
+      featured: false,
+      authorial: true,
+      badge: 'Viagem Autoral',
+      days: '6 dias / 5 noites',
+      bestPeriod: 'Julho a Novembro',
+      priceFrom: 'R$ 4.267',
+      styles: ['Praia', 'Natureza', 'Relaxamento'],
+      shortDesc: 'Cinco noites em Alter do Chão, no Pará, com o Rio Arapiuns, a Floresta Nacional do Tapajós, o Canal do Jari e as praias de rio até o Pindobal.',
       heroImage: 'images/oceania.jpg',
       gallery: [
         'images/oceania.jpg',
         'images/lencois.jpg',
-        'images/kyoto.jpg'
+        'images/africa.jpg'
       ],
-      experienceDesc:
-        'O refúgio definitivo no Pacífico Sul. Acorde com o mar cristalino sob o seu deck e explore lagoas intocadas em catamarã exclusivo.',
+      experienceDesc: 'O "Caribe amazônico" com suas praias brancas de água doce cristalina no encontro do Rio Tapajós com o Arapiuns. Alter do Chão oferece uma combinação improvável e deslumbrante: a beleza cênica de um paraíso tropical dentro da maior floresta do mundo.',
       included: [
-        'Bangalô overwater com acesso direto à lagoa',
-        'Passeio privativo de catamarã com almoço no motu',
-        'Snorkeling guiado com arraias e corais',
-        'Voos internos entre Papeete e Bora Bora'
+        'Hospedagem em hotel boutique em Alter do Chão',
+        'Passeio de barco pelo Rio Arapiuns',
+        'Tour pela Floresta Nacional do Tapajós',
+        'Visita ao Canal do Jari',
+        'Passeio às praias do Pindobal',
+        'Guia local especializado'
       ],
       accommodation: {
-        title: 'Four Seasons Resort Bora Bora',
-        desc: 'Bangalôs espaçosos em madeira taitiana com vista direta para o Monte Otemanu.'
+        title: 'Hotel Boutique em Alter do Chão',
+        desc: 'Hotel boutique com varanda e vista para o Rio Tapajós, em posição privilegiada para acessar as principais praias a pé.'
       },
       transport: {
-        title: 'Voos Air Tahiti & Lancha privativa do resort',
-        desc: 'Recepção com colar de flores tiaré e traslado direto sobre a lagoa.'
+        title: 'Transfer Santarém–Alter do Chão & Barco',
+        desc: 'Transfer do aeroporto de Santarém a Alter do Chão e barco privativo para os passeios fluviais.'
       },
       tours: {
-        title: 'Lagoa Azul, Ilha de Taha’a & Spa Polinésio',
-        desc: 'Dias desenhados para desacelerar em contato pleno com o oceano.'
+        title: 'Arapiuns, Tapajós & Praias do Pindobal',
+        desc: 'Passeio de barco ao Rio Arapiuns, mergulho nas praias de água cristalina, trilha na Floresta Nacional e visita às praias do Pindobal ao entardecer.'
       },
       itinerary: [
         {
           day: 'Dia 1',
-          title: 'Chegada a Bora Bora e mergulho da varanda',
-          desc: 'Recepção na lagoa e pôr do sol com champanhe no deck privativo.'
-        }
-      ]
-    },
-    {
-      id: 'banff-rochosas',
-      name: 'Banff & Rochosas Canadenses',
-      country: 'Alberta, Canadá',
-      region: 'América do Norte',
-      featured: false,
-      authorial: false,
-      badge: 'Natureza Épica',
-      days: '7 dias / 6 noites',
-      bestPeriod: 'Junho a Setembro',
-      priceFrom: 'R$ 27.400',
-      styles: ['Natureza', 'Aventura', 'Relaxamento'],
-      shortDesc: 'Lagos glaciais esmeralda, canoagem ao amanhecer no Lake Louise e estradas cênicas entre geleiras milenares.',
-      heroImage: 'images/banff.jpg',
-      gallery: [
-        'images/banff.jpg',
-        'images/patagonia.jpg',
-        'images/kyoto.jpg'
-      ],
-      experienceDesc:
-        'Uma jornada pelas Montanhas Rochosas com hospedagem em castelos históricos às margens de lagos turquesa e trilhas privativas em parques nacionais.',
-      included: [
-        'Estadia no Fairmont Chateau Lake Louise',
-        'Sobrevoo de helicóptero pelas geleiras',
-        'Passeio privativo pela Icefields Parkway',
-        'Acesso reservado a canoas ao nascer do sol'
-      ],
-      accommodation: {
-        title: 'Fairmont Chateau Lake Louise & Banff Springs',
-        desc: 'Hotéis icônicos em meio às montanhas com spa termal e gastronomia alpina.'
-      },
-      transport: {
-        title: 'SUV privativo a partir de Calgary',
-        desc: 'Roteiro flexível com paradas fotográficas exclusivas.'
-      },
-      tours: {
-        title: 'Moraine Lake, Peyto Lake & Geleira Athabasca',
-        desc: 'Experiências ao ar livre com naturalistas locais.'
-      },
-      itinerary: [
+          title: 'Chegada a Santarém & Alter do Chão',
+          desc: 'Voo a Santarém e transfer a Alter do Chão. Tarde de chegada na praia do Amor com mergulho nas águas do Tapajós.'
+        },
         {
-          day: 'Dia 1',
-          title: 'Calgary a Banff & Gôndola de Sulphur Mountain',
-          desc: 'Chegada às Rochosas e jantar com vista para o vale.'
+          day: 'Dia 2',
+          title: 'Rio Arapiuns',
+          desc: 'Passeio de barco pelo Rio Arapiuns com paradas em praias de areia branca e visita a comunidade ribeirinha.'
+        },
+        {
+          day: 'Dia 3',
+          title: 'Canal do Jari',
+          desc: 'Exploração do Canal do Jari em canoa, com observação de fauna e flora da floresta alagada.'
+        },
+        {
+          day: 'Dia 4',
+          title: 'Floresta Nacional do Tapajós',
+          desc: 'Trilha guiada na Floresta Nacional do Tapajós com seringueiras centenárias e castanheiras gigantes.'
+        },
+        {
+          day: 'Dia 5',
+          title: 'Praias do Pindobal',
+          desc: 'Passeio às praias de Pindobal e Ponta de Pedras ao entardecer, com as melhores vistas do Tapajós.'
+        },
+        {
+          day: 'Dia 6',
+          title: 'Retorno',
+          desc: 'Manhã livre e transfer a Santarém para voo de retorno.'
         }
       ]
     }
@@ -525,33 +590,33 @@ window.KAYA_DATA = {
       id: 'exp-lencois',
       destId: 'lencois-maranhenses',
       kicker: 'Pôr do Sol Privativo',
-      title: 'Piquenique nas dunas de Santo Amaro',
-      sub: 'Gastronomia regional à luz dourada longe de outros grupos.',
+      title: 'Revoada dos guarás nos Lençóis',
+      sub: 'O espetáculo natural mais encantador do Maranhão, ao entardecer.',
       image: 'images/lencois.jpg'
     },
     {
       id: 'exp-safari',
       destId: 'africa-do-sul',
       kicker: 'Vida Selvagem',
-      title: 'Sundowner na savana de Sabi Sands',
-      sub: 'Drinques artesanais ao entardecer com ranger exclusivo.',
+      title: 'Safári ao amanhecer no Kruger',
+      sub: 'Os big five da África em veículo privativo com guide especializado.',
       image: 'images/africa.jpg'
     },
     {
-      id: 'exp-toscana',
-      destId: 'toscana-italia',
-      kicker: 'Mesa & Terroir',
-      title: 'Colheita e degustação em Montalcino',
-      sub: 'Acesso a adegas familiares centenárias na Toscana.',
-      image: 'images/toscana.jpg'
+      id: 'exp-atacama',
+      destId: 'atacama-uyuni',
+      kicker: 'Céu Estrelado',
+      title: 'Observação astronômica no Atacama',
+      sub: 'O céu mais limpo do mundo com telescópios profissionais no deserto.',
+      image: 'images/atacama.jpg'
     },
     {
-      id: 'exp-kyoto',
-      destId: 'kyoto-japao',
-      kicker: 'Silêncio & Ritual',
-      title: 'Cerimônia do chá em jardim zen',
-      sub: 'Encontro reservado com mestre tradicional em Kyoto.',
-      image: 'images/kyoto.jpg'
+      id: 'exp-amazonia',
+      destId: 'amazonia',
+      kicker: 'Natureza Selvagem',
+      title: 'Focagem de jacaré na Amazônia',
+      sub: 'Expedição noturna pelos igarapés com guia especializado na fauna amazônica.',
+      image: 'images/patagonia.jpg'
     }
   ],
   initialTrips: [
@@ -559,10 +624,10 @@ window.KAYA_DATA = {
       id: 'trip-1',
       destId: 'atacama-uyuni',
       status: 'Em curadoria',
-      dateRange: '14 a 21 de Setembro',
+      dateRange: '14 a 23 de Setembro',
       travelers: '2 viajantes',
-      designer: 'Sofia Albuquerque',
-      note: 'Ajustando horários do observatório astronômico privativo.'
+      designer: 'Equipe Kaya Mundi',
+      note: 'Ajustando horários do tour astronômico e travessia do Salar.'
     }
   ]
 };
