@@ -58,6 +58,7 @@
     screenContainer: document.getElementById('screenContainer'),
     authOverlay: document.getElementById('authOverlay'),
     detailOverlay: document.getElementById('detailOverlay'),
+    notificationsOverlay: document.getElementById('notificationsOverlay'),
     sheetBackdrop: document.getElementById('sheetBackdrop'),
     bottomSheet: document.getElementById('bottomSheet'),
     lightbox: document.getElementById('lightbox'),
@@ -1239,13 +1240,19 @@
             <span class="brand-tag">Viagens sob medida</span>
           </div>
         </div>
-        <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
-          ${
-            state.session
-              ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
-              : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
-          }
-        </button>
+        <div class="header-actions">
+          <button class="icon-pill-btn" type="button" aria-label="Notificações" data-action="open-notifications">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            ${renderUnreadBadge()}
+          </button>
+          <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
+            ${
+              state.session
+                ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
+                : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
+            }
+          </button>
+        </div>
       </header>
 
       <section class="welcome-block">
@@ -1777,6 +1784,30 @@
         </div>
       </div>
 
+      <div class="filter-label">Notificações</div>
+      <div class="pref-list" style="margin-bottom: 18px;">
+        <div class="pref-item">
+          <span>Alertas no app (Push)</span>
+          <label class="kaya-switch">
+            <input type="checkbox" data-notif-pref="push_opt_in" ${p.push_opt_in !== false ? 'checked' : ''} />
+            <span class="kaya-switch-slider"></span>
+          </label>
+        </div>
+        <div class="pref-item">
+          <span>Atualizações por WhatsApp</span>
+          <label class="kaya-switch">
+            <input type="checkbox" data-notif-pref="whatsapp_opt_in" ${p.whatsapp_opt_in !== false ? 'checked' : ''} />
+            <span class="kaya-switch-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="screen-pad" style="padding-top: 0; margin-bottom: 12px;">
+        <button class="btn-outline-dark" type="button" data-action="open-notifications">
+          Central de notificações${getUnreadCount() ? ` (${getUnreadCount()})` : ''}
+        </button>
+      </div>
+
       <div class="screen-pad" style="padding-top: 0;">
         <button class="btn-danger-outline" type="button" data-action="logout">
           Sair da conta
@@ -2133,6 +2164,32 @@
       btn.addEventListener('click', () => {
         const msg = encodeURIComponent('Olá! Vim pelo app da Kaya Mundi. Gostaria de conversar sobre uma viagem.');
         window.open(`https://wa.me/5514998819570?text=${msg}`, '_blank', 'noopener');
+      });
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="open-notifications"]').forEach((btn) => {
+      btn.addEventListener('click', openNotifications);
+    });
+
+    els.screenContainer.querySelectorAll('[data-notif-pref]').forEach((input) => {
+      input.addEventListener('change', async () => {
+        if (!state.session || !state.session.user || !state.profile) return;
+        const field = input.dataset.notifPref;
+        const checked = input.checked;
+        input.disabled = true;
+        try {
+          const updated = await Auth.updateNotificationPreferences(state.session.user.id, {
+            pushOptIn: field === 'push_opt_in' ? checked : undefined,
+            whatsappOptIn: field === 'whatsapp_opt_in' ? checked : undefined
+          });
+          state.profile = { ...state.profile, ...updated };
+          showToast('Preferência de notificação atualizada.');
+        } catch (err) {
+          input.checked = !checked;
+          showToast(err.message || 'Erro ao salvar preferência.');
+        } finally {
+          input.disabled = false;
+        }
       });
     });
 

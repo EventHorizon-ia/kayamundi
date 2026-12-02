@@ -128,7 +128,7 @@
       if (!client || !user) return null;
       const { data, error } = await client
         .from('profiles')
-        .select('id, full_name, email, phone, travel_pace, accommodation_pref, role')
+        .select('id, full_name, email, phone, travel_pace, accommodation_pref, role, push_opt_in, whatsapp_opt_in')
         .eq('id', user.id)
         .maybeSingle();
 
@@ -162,7 +162,7 @@
           phone: cleanPhone
         })
         .eq('id', userId)
-        .select('id, full_name, email, phone, travel_pace, accommodation_pref')
+        .select('id, full_name, email, phone, travel_pace, accommodation_pref, role, push_opt_in, whatsapp_opt_in')
         .single();
 
       if (error) throw new Error(translateAuthError(error));
@@ -177,6 +177,27 @@
         console.warn('[KayaAuth] Perfil salvo no banco, mas houve falha ao sincronizar metadados do Auth:', authError.message);
       }
 
+      return data;
+    },
+
+    async updateNotificationPreferences(userId, { pushOptIn, whatsappOptIn }) {
+      ensureConfigured();
+      if (!userId) {
+        throw new Error('Usuário não autenticado.');
+      }
+
+      const payload = {};
+      if (typeof pushOptIn === 'boolean') payload.push_opt_in = pushOptIn;
+      if (typeof whatsappOptIn === 'boolean') payload.whatsapp_opt_in = whatsappOptIn;
+
+      const { data, error } = await client
+        .from('profiles')
+        .update(payload)
+        .eq('id', userId)
+        .select('id, full_name, email, phone, travel_pace, accommodation_pref, role, push_opt_in, whatsapp_opt_in')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
       return data;
     },
 
@@ -507,6 +528,84 @@
           .upsert(expRows, { onConflict: 'id' });
         if (expErr) throw new Error(translateAuthError(expErr));
       }
+    },
+
+    async getTravelPackages() {
+      ensureConfigured();
+      const { data, error } = await client
+        .from('travel_packages')
+        .select('id, slug, title, subtitle, country, region, description, status, published_at, created_at')
+        .order('created_at', { ascending: false });
+
+      if (error) throw new Error(translateAuthError(error));
+      return data || [];
+    },
+
+    async saveTravelPackage({ title, subtitle, country, region, description, status = 'published' }) {
+      ensureConfigured();
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) throw new Error('Informe o título do pacote.');
+
+      const slugBase = cleanTitle
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const slug = `${slugBase || 'pacote'}-${Date.now().toString(36)}`;
+
+      const { data, error } = await client
+        .from('travel_packages')
+        .insert({
+          slug,
+          title: cleanTitle,
+          subtitle: String(subtitle || '').trim() || null,
+          country: String(country || '').trim() || null,
+          region: String(region || '').trim() || null,
+          description: String(description || '').trim() || null,
+          status,
+          published_at: status === 'published' ? new Date().toISOString() : null
+        })
+        .select('id, slug, title, subtitle, country, region, description, status, published_at, created_at')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      return data;
+    },
+
+    async publishTravelPackage(packageId) {
+      ensureConfigured();
+      const { data, error } = await client
+        .from('travel_packages')
+        .update({
+          status: 'published',
+          published_at: new Date().toISOString()
+        })
+        .eq('id', packageId)
+        .select('id, slug, title, subtitle, country, region, description, status, published_at, created_at')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      return data;
+    },
+
+    async notifyNewPackage(packageId, target = 'all', userIds = []) {
+      ensureConfigured();
+      const { data, error } = await client.functions.invoke('notify-new-package', {
+        body: {
+          package_id: packageId,
+          target,
+          user_ids: userIds
+        }
+      });
+
+      if (error) {
+        throw new Error(error.message || 'Não foi possível disparar a notificação do pacote.');
+      }
+      if (data && data.error) {
+        throw new Error(data.error);
+      }
+      return data;
     },
 
     // ----------------------------------------------------------------

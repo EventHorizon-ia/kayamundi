@@ -15,7 +15,10 @@ alter table public.profiles
   add column if not exists push_opt_in boolean not null default true;
 
 -- Função auxiliar para verificar se o usuário autenticado é administrador
-create or replace function public.is_admin(uid uuid default auth.uid())
+-- Remove eventual sobrecarga antiga is_admin(uuid) para evitar ambiguidade com is_admin()
+drop function if exists public.is_admin(uuid);
+
+create or replace function public.is_admin()
 returns boolean
 language sql
 stable
@@ -25,7 +28,7 @@ as $$
   select exists (
     select 1
     from public.profiles
-    where id = uid
+    where id = auth.uid()
       and role = 'admin'
   );
 $$;

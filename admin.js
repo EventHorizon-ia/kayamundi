@@ -16,11 +16,12 @@
     profile: null,
     loading: true,
     error: '',
-    activeTab: 'requests', // 'requests' | 'destinations' | 'experiences'
+    activeTab: 'requests', // 'requests' | 'destinations' | 'experiences' | 'packages'
     statusFilter: 'Todas',
     requests: [],
     destinations: [],
     experiences: [],
+    packages: [],
     modal: null // { type: 'destination' | 'experience', item: object | null }
   };
 
@@ -59,10 +60,11 @@
 
   async function loadAdminData() {
     state.error = '';
-    const [reqRes, destRes, expRes] = await Promise.allSettled([
+    const [reqRes, destRes, expRes, pkgRes] = await Promise.allSettled([
       Admin.getAllTripRequests(),
       Admin.getDestinations(),
-      Admin.getExperiences()
+      Admin.getExperiences(),
+      Admin.getTravelPackages()
     ]);
 
     const errors = [];
@@ -114,6 +116,9 @@
 
     if (expRes.status === 'fulfilled') state.experiences = expRes.value;
     else errors.push(expRes.reason?.message || 'Erro ao carregar experiências.');
+
+    if (pkgRes.status === 'fulfilled') state.packages = pkgRes.value;
+    else state.packages = [];
 
     if (errors.length) state.error = errors.join(' ');
   }
@@ -507,6 +512,82 @@
     `;
   }
 
+  function renderPackagesTab() {
+    return `
+      <div class="admin-card" style="margin-bottom: 20px;">
+        <div class="card-head">
+          <div>
+            <div class="brand-kicker" style="margin-bottom: 2px;">Novo pacote</div>
+            <h3 class="card-title">Publicar pacote e notificar clientes</h3>
+          </div>
+        </div>
+        <form id="newPackageForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="pkgTitle">Título do pacote</label>
+              <input class="form-control" id="pkgTitle" name="title" placeholder="Ex.: Patagônia Privativa 2026" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pkgSubtitle">Subtítulo</label>
+              <input class="form-control" id="pkgSubtitle" name="subtitle" placeholder="Ex.: 7 noites em lodges exclusivos" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pkgCountry">País</label>
+              <input class="form-control" id="pkgCountry" name="country" placeholder="Ex.: Chile & Argentina" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pkgRegion">Região</label>
+              <input class="form-control" id="pkgRegion" name="region" placeholder="Ex.: América do Sul" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pkgDescription">Descrição</label>
+            <textarea class="form-control" id="pkgDescription" name="description" rows="2" placeholder="Resumo do roteiro para referência interna"></textarea>
+          </div>
+          <div class="card-actions" style="justify-content: flex-end;">
+            <button class="btn-primary" type="submit" id="createPkgBtn">Salvar pacote publicado</button>
+          </div>
+        </form>
+      </div>
+
+      ${
+        state.packages.length
+          ? `<div class="cards-grid">
+              ${state.packages
+                .map((pkg) => {
+                  const isPublished = pkg.status === 'published';
+                  return `
+                    <article class="admin-card">
+                      <div class="card-head">
+                        <div>
+                          <div class="brand-kicker" style="margin-bottom: 2px;">${escapeHtml(pkg.region || 'Kaya Mundi')}${pkg.country ? ' · ' + escapeHtml(pkg.country) : ''}</div>
+                          <h3 class="card-title">${escapeHtml(pkg.title)}</h3>
+                        </div>
+                        <span class="status-tag ${isPublished ? 'status-tag--confirmed' : 'status-tag--pending'}">
+                          ${isPublished ? 'Publicado' : escapeHtml(pkg.status)}
+                        </span>
+                      </div>
+                      ${pkg.subtitle ? `<p class="card-meta">${escapeHtml(pkg.subtitle)}</p>` : ''}
+                      <div class="card-actions">
+                        ${
+                          !isPublished
+                            ? `<button class="btn-secondary" type="button" data-publish-pkg="${escapeHtml(pkg.id)}">Publicar</button>`
+                            : ''
+                        }
+                        <button class="btn-primary" type="button" data-notify-pkg="${escapeHtml(pkg.id)}" ${!isPublished ? 'disabled title="Publique o pacote antes de notificar"' : ''}>
+                          Notificar todos os clientes
+                        </button>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join('')}
+            </div>`
+          : `<div class="banner banner--warn">Nenhum pacote cadastrado ainda em <code>travel_packages</code>. Crie um pacote acima (após rodar o SQL de notificações no Supabase).</div>`
+      }
+    `;
+  }
+
   function renderDashboard() {
     const adminName = (state.profile && state.profile.full_name) || 'Admin';
 
@@ -534,6 +615,9 @@
           <button class="tab-btn ${state.activeTab === 'experiences' ? 'is-active' : ''}" type="button" data-admin-tab="experiences">
             Experiências (${state.experiences.length})
           </button>
+          <button class="tab-btn ${state.activeTab === 'packages' ? 'is-active' : ''}" type="button" data-admin-tab="packages">
+            Pacotes &amp; Avisos (${state.packages.length})
+          </button>
         </nav>
 
         ${state.error ? `<div class="banner banner--error">${escapeHtml(state.error)}</div>` : ''}
@@ -544,7 +628,9 @@
               ? renderRequestsTab()
               : state.activeTab === 'destinations'
                 ? renderDestinationsTab()
-                : renderExperiencesTab()
+                : state.activeTab === 'experiences'
+                  ? renderExperiencesTab()
+                  : renderPackagesTab()
           }
         </main>
       </div>
@@ -723,6 +809,67 @@
           showToast('Experiência excluída');
         } catch (err) {
           showToast(err.message || 'Erro ao excluir experiência');
+        }
+      });
+    });
+
+    document.getElementById('newPackageForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const btn = document.getElementById('createPkgBtn');
+      const fd = new FormData(form);
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+      try {
+        const created = await Admin.saveTravelPackage({
+          title: fd.get('title'),
+          subtitle: fd.get('subtitle'),
+          country: fd.get('country'),
+          region: fd.get('region'),
+          description: fd.get('description'),
+          status: 'published'
+        });
+        state.packages = [created, ...state.packages];
+        renderDashboard();
+        showToast('Pacote salvo! Clique em "Notificar todos os clientes" para disparar.');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Salvar pacote publicado';
+        showToast(err.message || 'Erro ao salvar pacote');
+      }
+    });
+
+    root.querySelectorAll('[data-publish-pkg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.publishPkg;
+        btn.disabled = true;
+        try {
+          const updated = await Admin.publishTravelPackage(id);
+          state.packages = state.packages.map((p) => (p.id === id ? updated : p));
+          renderDashboard();
+          showToast('Pacote publicado');
+        } catch (err) {
+          btn.disabled = false;
+          showToast(err.message || 'Erro ao publicar pacote');
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-notify-pkg]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.notifyPkg;
+        if (!window.confirm('Enviar notificação deste pacote para todos os clientes?')) return;
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+        try {
+          const res = await Admin.notifyNewPackage(id, 'all');
+          const count = res && typeof res.created_notifications === 'number' ? res.created_notifications : 0;
+          showToast(`Notificação enviada (${count} cliente(s) notificado(s)).`);
+        } catch (err) {
+          showToast(err.message || 'Erro ao notificar clientes');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Notificar todos os clientes';
         }
       });
     });
