@@ -1,0 +1,11 @@
+{
+  "appId": "com.kayamundi.app",
+  "appName": "Kaya Mundi",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

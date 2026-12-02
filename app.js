@@ -1,6 +1,7 @@
 (function () {
   const { regions, styles } = window.KAYA_DATA;
   const Auth = window.KayaAuth;
+  const Push = window.KayaPush;
 
   const PRIVATE_TABS = new Set(['trips', 'favorites', 'profile']);
 
@@ -17,6 +18,10 @@
     favoritesError: '',
     myTrips: [],
     tripsError: '',
+    notifications: [],
+    notificationsLoading: false,
+    notificationsOpen: false,
+    notificationsUnsubscribe: null,
     activeDetailId: null,
     session: null,
     profile: null,
@@ -52,6 +57,7 @@
     screenContainer: document.getElementById('screenContainer'),
     authOverlay: document.getElementById('authOverlay'),
     detailOverlay: document.getElementById('detailOverlay'),
+    notificationsOverlay: document.getElementById('notificationsOverlay'),
     sheetBackdrop: document.getElementById('sheetBackdrop'),
     bottomSheet: document.getElementById('bottomSheet'),
     lightbox: document.getElementById('lightbox'),
@@ -816,6 +822,351 @@
     }
   }
 
+  function getUnreadCount() {
+    return state.notifications.filter((n) => !n.is_read).length;
+  }
+
+  function renderUnreadBadge() {
+    const count = getUnreadCount();
+    if (!count) return '';
+    const label = count > 99 ? '99+' : String(count);
+    return `<span class="notif-badge" aria-label="${count} não lidas">${label}</span>`;
+  }
+
+  function getTripStatusMeta(status) {
+    switch (status) {
+      case 'pending':
+      case 'Solicitação enviada':
+        return { label: 'Solicitação recebida', pillClass: 'status-pill--pending' };
+      case 'reviewing':
+      case 'Em curadoria':
+        return { label: 'Em análise', pillClass: 'status-pill--reviewing' };
+      case 'approved':
+        return { label: 'Viagem aprovada', pillClass: 'status-pill--approved' };
+      case 'rejected':
+        return { label: 'Recusada', pillClass: 'status-pill--rejected' };
+      default:
+        return { label: status || 'Em análise', pillClass: '' };
+    }
+  }
+
+  function formatNotificationDate(isoDate) {
+    if (!isoDate) return '';
+    const date = new Date(isoDate);
+    if (Number.isNaN(date.getTime())) return '';
+
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Agora';
+    if (diffMin < 60) return `Há ${diffMin} min`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `Há ${diffHours}h`;
+
+    return date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  function getNotificationCategoryLabel(type) {
+    const labels = {
+      trip_pending: 'Solicitação',
+      trip_reviewing: 'Em análise',
+      trip_approved: 'Aprovada',
+      trip_rejected: 'Atualização',
+      new_package: 'Novo pacote',
+      general: 'Kaya Mundi'
+    };
+    return labels[type] || 'Atualização';
+  }
+
+  function mapDbTripToUi(row) {
+    return {
+      id: row.id,
+      destId: row.destination_id,
+      status: row.status,
+      dateRange: row.date_range,
+      travelers: row.travelers,
+      designer: row.designer || 'Sofia Albuquerque',
+      note: row.notes || 'Proposta em elaboração pela curadoria Kaya Mundi.'
+    };
+  }
+
+  async function loadTripsForUser(userId) {
+    if (!userId || !Auth.isConfigured()) return;
+    try {
+      const rows = await Auth.getTripRequests(userId);
+      if (Array.isArray(rows)) {
+        state.myTrips = rows;
+        state.tripsError = '';
+        if (state.activeTab === 'trips') {
+          renderCurrentTab();
+        }
+      }
+    } catch (err) {
+      console.warn('[KayaMundi] Erro ao atualizar viagens:', err);
+    }
+  }
+
+  async function loadNotificationsForUser(userId) {
+    if (!userId || !Auth.isConfigured()) {
+      state.notifications = [];
+      return;
+    }
+    state.notificationsLoading = true;
+    if (state.notificationsOpen) renderNotificationsOverlay();
+
+    const { data } = await Auth.getNotifications(userId);
+    state.notifications = (data || []).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    state.notificationsLoading = false;
+
+    if (state.notificationsOpen) renderNotificationsOverlay();
+    if (state.activeTab === 'home' || state.activeTab === 'profile') {
+      renderCurrentTab();
+    }
+  }
+
+  function stopNotificationsRealtime() {
+    if (typeof state.notificationsUnsubscribe === 'function') {
+      state.notificationsUnsubscribe();
+      state.notificationsUnsubscribe = null;
+    }
+  }
+
+  function startNotificationsRealtime(userId) {
+    stopNotificationsRealtime();
+    if (!userId || !Auth.isConfigured()) return;
+
+    state.notificationsUnsubscribe = Auth.subscribeNotifications(userId, {
+      onInsert(newNotif) {
+        const exists = state.notifications.some((n) => n.id === newNotif.id);
+        if (!exists) {
+          state.notifications = [newNotif, ...state.notifications];
+        }
+        if (newNotif.related_trip_id) {
+          loadTripsForUser(userId);
+        }
+        if (state.notificationsOpen) {
+          renderNotificationsOverlay();
+        } else {
+          showToast(newNotif.title || 'Nova notificação Kaya Mundi');
+          if (state.activeTab === 'home' || state.activeTab === 'profile') {
+            renderCurrentTab();
+          }
+        }
+      },
+      onUpdate(updatedNotif) {
+        state.notifications = state.notifications.map((n) =>
+          n.id === updatedNotif.id ? updatedNotif : n
+        );
+        if (state.notificationsOpen) {
+          renderNotificationsOverlay();
+        } else if (state.activeTab === 'home' || state.activeTab === 'profile') {
+          renderCurrentTab();
+        }
+      }
+    });
+  }
+
+  async function markNotificationAsRead(notificationId) {
+    if (!state.session || !state.session.user) return;
+    const target = state.notifications.find((n) => n.id === notificationId);
+    if (!target || target.is_read) return;
+
+    // Atualização otimista
+    target.is_read = true;
+    target.read_at = new Date().toISOString();
+    renderNotificationsOverlay();
+    if (state.activeTab === 'home' || state.activeTab === 'profile') {
+      renderCurrentTab();
+    }
+
+    try {
+      await Auth.markNotificationRead(state.session.user.id, notificationId);
+    } catch (err) {
+      target.is_read = false;
+      target.read_at = null;
+      renderNotificationsOverlay();
+      showToast(err.message);
+    }
+  }
+
+  async function markAllNotificationsAsRead() {
+    if (!state.session || !state.session.user) return;
+    const unreadIds = state.notifications.filter((n) => !n.is_read).map((n) => n.id);
+    if (unreadIds.length === 0) return;
+
+    const nowIso = new Date().toISOString();
+    state.notifications = state.notifications.map((n) => ({
+      ...n,
+      is_read: true,
+      read_at: n.read_at || nowIso
+    }));
+    renderNotificationsOverlay();
+    if (state.activeTab === 'home' || state.activeTab === 'profile') {
+      renderCurrentTab();
+    }
+
+    try {
+      await Auth.markAllNotificationsRead(state.session.user.id);
+      showToast('Todas as notificações foram marcadas como lidas.');
+    } catch (err) {
+      await loadNotificationsForUser(state.session.user.id);
+      showToast(err.message);
+    }
+  }
+
+  async function openNotifications() {
+    if (!requireAuth(null, 'Entre na sua conta para visualizar suas notificações Kaya Mundi.')) {
+      return;
+    }
+    state.notificationsOpen = true;
+    els.notificationsOverlay.classList.add('is-open');
+    els.notificationsOverlay.setAttribute('aria-hidden', 'false');
+    renderNotificationsOverlay();
+    await loadNotificationsForUser(state.session.user.id);
+  }
+
+  function closeNotifications() {
+    state.notificationsOpen = false;
+    els.notificationsOverlay.classList.remove('is-open');
+    els.notificationsOverlay.setAttribute('aria-hidden', 'true');
+  }
+
+  function renderNotificationsOverlay() {
+    if (!els.notificationsOverlay) return;
+    const unreadCount = getUnreadCount();
+    const canAskWebPush =
+      Push &&
+      !Push.isNative() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'default';
+
+    els.notificationsOverlay.innerHTML = `
+      <header class="notif-header">
+        <div class="notif-header-left">
+          <button class="icon-pill-btn" type="button" aria-label="Voltar" data-action="close-notifications">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div>
+            <h2 class="notif-title">Notificações</h2>
+            <p class="notif-sub">
+              ${unreadCount ? `${unreadCount} ${unreadCount === 1 ? 'não lida' : 'não lidas'}` : 'Tudo atualizado'}
+            </p>
+          </div>
+        </div>
+        ${
+          unreadCount
+            ? `<button class="notif-mark-all" type="button" data-action="mark-all-read">Marcar todas</button>`
+            : ''
+        }
+      </header>
+
+      <div class="notif-body">
+        ${
+          canAskWebPush
+            ? `<div class="notif-push-banner">
+                <div class="notif-push-banner-text">
+                  <strong>Ativar alertas no dispositivo</strong>
+                  Receba atualizações imediatas sobre aprovação de viagens e novos roteiros.
+                </div>
+                <button class="notif-push-btn" type="button" data-action="enable-push">Ativar</button>
+              </div>`
+            : ''
+        }
+
+        ${
+          state.notificationsLoading
+            ? `
+              <div class="notif-skeleton"></div>
+              <div class="notif-skeleton"></div>
+              <div class="notif-skeleton"></div>
+            `
+            : state.notifications.length
+            ? `<div class="notif-list">
+                ${state.notifications
+                  .map((n) => {
+                    const catLabel = getNotificationCategoryLabel(n.type);
+                    const dateLabel = formatNotificationDate(n.created_at);
+                    return `
+                      <article class="notif-card ${n.is_read ? '' : 'is-unread'}" data-notif-id="${escapeHtml(n.id)}">
+                        <div class="notif-card-top">
+                          <span class="notif-cat notif-cat--${escapeHtml(n.type || 'general')}">${escapeHtml(catLabel)}</span>
+                          <div class="notif-date-wrap">
+                            <span class="notif-date">${escapeHtml(dateLabel)}</span>
+                            ${n.is_read ? '' : '<span class="notif-unread-dot" aria-label="Não lida"></span>'}
+                          </div>
+                        </div>
+                        <h3 class="notif-card-title">${escapeHtml(n.title)}</h3>
+                        <p class="notif-card-msg">${escapeHtml(n.message)}</p>
+                        ${
+                          !n.is_read || n.related_trip_id
+                            ? `<div class="notif-card-actions">
+                                ${
+                                  n.related_trip_id
+                                    ? `<button class="notif-read-btn" type="button" data-open-trip-from-notif="${escapeHtml(n.id)}">Ver em Minhas viagens</button>`
+                                    : ''
+                                }
+                                ${
+                                  !n.is_read
+                                    ? `<button class="notif-read-btn" type="button" data-mark-read="${escapeHtml(n.id)}">Marcar como lida</button>`
+                                    : ''
+                                }
+                              </div>`
+                            : ''
+                        }
+                      </article>
+                    `;
+                  })
+                  .join('')}
+              </div>`
+            : `<div class="empty-state" style="padding: 48px 20px;">
+                <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--bg-sand); color: var(--ink-secondary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </div>
+                <h3 class="empty-title">Nenhuma notificação por enquanto</h3>
+                <p class="empty-desc">Quando houver atualizações sobre suas viagens ou novos pacotes exclusivos, você verá tudo aqui.</p>
+              </div>`
+        }
+      </div>
+    `;
+
+    const closeBtn = els.notificationsOverlay.querySelector('[data-action="close-notifications"]');
+    if (closeBtn) closeBtn.addEventListener('click', closeNotifications);
+
+    const markAllBtn = els.notificationsOverlay.querySelector('[data-action="mark-all-read"]');
+    if (markAllBtn) markAllBtn.addEventListener('click', markAllNotificationsAsRead);
+
+    const enablePushBtn = els.notificationsOverlay.querySelector('[data-action="enable-push"]');
+    if (enablePushBtn && state.session && state.session.user && Push) {
+      enablePushBtn.addEventListener('click', async () => {
+        const res = await Push.requestPermissionAndRegister(state.session.user.id);
+        showToast(res.granted ? 'Notificações ativadas neste dispositivo!' : 'Permissão não concedida no navegador.');
+        renderNotificationsOverlay();
+      });
+    }
+
+    els.notificationsOverlay.querySelectorAll('[data-mark-read]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        markNotificationAsRead(btn.dataset.markRead);
+      });
+    });
+
+    els.notificationsOverlay.querySelectorAll('[data-open-trip-from-notif]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await markNotificationAsRead(btn.dataset.openTripFromNotif);
+        closeNotifications();
+        setActiveTab('trips');
+      });
+    });
+  }
+
   /* ==========================================================================
      Main App Screens (Preserved Visual Identity & Features)
      ========================================================================== */
@@ -840,13 +1191,19 @@
             <span class="brand-tag">Viagens sob medida</span>
           </div>
         </div>
-        <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
-          ${
-            state.session
-              ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
-              : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
-          }
-        </button>
+        <div class="header-actions">
+          <button class="icon-pill-btn" type="button" aria-label="Central de notificações" data-action="open-notifications">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            ${renderUnreadBadge()}
+          </button>
+          <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
+            ${
+              state.session
+                ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
+                : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
+            }
+          </button>
+        </div>
       </header>
 
       <section class="welcome-block">
@@ -1158,14 +1515,14 @@
               .map((trip) => {
                 const dest = getDestById(trip.destination_id);
                 if (!dest) return '';
-                const isPending = trip.status === 'Solicitação enviada';
+                const statusInfo = getTripStatusMeta(trip.status);
                 const noteText =
                   trip.notes || 'Proposta em elaboração pela curadoria Kaya Mundi.';
                 return `
                   <article class="trip-status-card">
                     <div class="trip-status-media">
                       <img src="${dest.heroImage}" alt="${escapeHtml(dest.name)}" />
-                      <span class="status-pill ${isPending ? 'status-pill--pending' : ''}">${escapeHtml(trip.status)}</span>
+                      <span class="status-pill ${statusInfo.pillClass}">${escapeHtml(statusInfo.label)}</span>
                     </div>
                     <div class="trip-status-body">
                       <div class="explore-region">${escapeHtml(dest.country)}</div>
@@ -1375,6 +1732,12 @@
         <div class="pref-item">
           <span>Favoritos salvos</span>
           <span class="pref-val">${state.favorites.size} destinos</span>
+        </div>
+        <div class="pref-item">
+          <span>Notificações</span>
+          <button class="notif-read-btn" type="button" data-action="open-notifications">
+            ${getUnreadCount() ? `${getUnreadCount()} não lida(s)` : 'Abrir central'}
+          </button>
         </div>
       </div>
 
@@ -1656,6 +2019,12 @@
 
     document.getElementById('reserveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Enviando solicitação...';
+      }
+
       const dateRange = document.getElementById('resMonth').value.trim() || d.bestPeriod;
       const travelers = document.getElementById('resGuests').value;
       const notes = document.getElementById('resNotes').value.trim();
@@ -1675,6 +2044,7 @@
         });
         state.myTrips.unshift(createdTrip);
         state.tripsError = '';
+        loadNotificationsForUser(state.session.user.id);
 
         els.bottomSheet.innerHTML = `
           <div class="sheet-handle"></div>
@@ -1743,6 +2113,10 @@
       btn.addEventListener('click', () => {
         if (triggerPwaInstall) triggerPwaInstall();
       });
+    });
+
+    els.screenContainer.querySelectorAll('[data-action="open-notifications"]').forEach((btn) => {
+      btn.addEventListener('click', openNotifications);
     });
 
     els.screenContainer.querySelectorAll('[data-action="edit-profile"]').forEach((btn) => {
@@ -1892,6 +2266,26 @@
     });
   }
 
+  async function syncNotificationsAndPush(user) {
+    if (!user) return;
+    await loadNotificationsForUser(user.id);
+    startNotificationsRealtime(user.id);
+
+    if (Push) {
+      Push.initForUser(user.id, {
+        onForegroundNotification(notif) {
+          loadNotificationsForUser(user.id);
+          if (notif && notif.title) {
+            showToast(notif.title);
+          }
+        },
+        onNotificationTap() {
+          openNotifications();
+        }
+      });
+    }
+  }
+
   async function initApp() {
     renderCurrentTab();
 
@@ -1909,6 +2303,7 @@
     if (session) {
       state.session = session;
       await loadUserData(session.user);
+      await syncNotificationsAndPush(session.user);
       closeAuth();
       renderCurrentTab();
     } else {
@@ -1923,6 +2318,7 @@
         setTimeout(async () => {
           try {
             await loadUserData(nextSession.user);
+            await syncNotificationsAndPush(nextSession.user);
             if (event === 'SIGNED_IN') {
               closeAuth();
             }
@@ -1932,12 +2328,15 @@
           }
         }, 0);
       } else if (event === 'SIGNED_OUT') {
+        stopNotificationsRealtime();
         state.profile = null;
         state.profileError = '';
         state.favorites = new Set();
         state.favoritesError = '';
         state.myTrips = [];
         state.tripsError = '';
+        state.notifications = [];
+        closeNotifications();
         renderCurrentTab();
       }
     });

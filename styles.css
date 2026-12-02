@@ -1953,6 +1953,142 @@ img {
   box-shadow: var(--shadow-soft);
 }
 
+/* ============================================================================
+   NOTIFICATION CENTER & TRIP STATUS VARIANTS — KAYA MUNDI
+   ============================================================================ */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-pill-btn {
+  position: relative;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-terra);
+  color: #FAF8F4;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid var(--bg-canvas);
+  box-shadow: 0 2px 6px rgba(184, 107, 75, 0.35);
+  animation: kayaBadgePop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes kayaBadgePop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Trip Status Pill Variants */
+.status-pill--reviewing {
+  background: #ECE4D4;
+  color: var(--ink-primary);
+}
+
+.status-pill--approved {
+  background: var(--accent-olive);
+  color: #FAF8F4;
+}
+
+.status-pill--rejected {
+  background: #F4E4E0;
+  color: #8A3E2B;
+}
+
+/* Notifications Overlay */
+.notifications-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.notifications-overlay.is-open {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 54px 20px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.notif-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.notif-title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--ink-primary);
+}
+
+.notif-sub {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.notif-mark-all {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-terra);
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--accent-terra-soft);
+  transition: opacity 0.15s ease;
+}
+
+.notif-mark-all:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.notif-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 32px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.notif-push-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
 .home-install-left {
   display: flex;
   align-items: center;
@@ -2102,3 +2238,186 @@ img {
   color: var(--ink-primary);
 }
 
+/* Notification Push Banner & Cards */
+.notif-push-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-sand-soft);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+
+.notif-push-banner-text {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.notif-push-banner-text strong {
+  display: block;
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+
+.notif-push-btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--ink-primary);
+  color: #FAF8F4;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notif-card {
+  position: relative;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+  animation: kayaFadeSlide 0.24s ease both;
+}
+
+.notif-card:active {
+  transform: scale(0.99);
+}
+
+.notif-card.is-unread {
+  background: #FFFDF9;
+  border-color: rgba(184, 107, 75, 0.35);
+  box-shadow: 0 8px 22px rgba(184, 107, 75, 0.08);
+}
+
+@keyframes kayaFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.notif-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.notif-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-sand);
+  color: var(--ink-secondary);
+}
+
+.notif-cat--trip_pending,
+.notif-cat--trip_reviewing {
+  background: var(--accent-terra-soft);
+  color: var(--accent-terra);
+}
+
+.notif-cat--trip_approved {
+  background: rgba(46, 66, 55, 0.12);
+  color: var(--accent-olive);
+}
+
+.notif-cat--trip_rejected {
+  background: #F4E4E0;
+  color: #8A3E2B;
+}
+
+.notif-cat--new_package {
+  background: #ECE4D4;
+  color: var(--ink-primary);
+}
+
+.notif-date-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-date {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.notif-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-terra);
+  flex-shrink: 0;
+}
+
+.notif-card-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.notif-card-msg {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.notif-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.notif-read-btn {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-terra);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.notif-read-btn:hover {
+  background: var(--accent-terra-soft);
+}
+
+/* Loading Skeleton */
+.notif-skeleton {
+  height: 98px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, #F2ECE1 25%, #FAF8F4 50%, #F2ECE1 75%);
+  background-size: 200% 100%;
+  animation: kayaShimmer 1.3s infinite linear;
+  margin-bottom: 10px;
+}
+
+@keyframes kayaShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

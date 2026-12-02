@@ -1,0 +1,20 @@
+{
+  "name": "kaya-mundi-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicativo Kaya Mundi — Viagens Autorais & Sob Medida",
+  "scripts": {
+    "cap:sync": "npx cap sync",
+    "cap:android": "npx cap open android",
+    "cap:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/push-notifications": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/cli": "^6.1.0",
+    "@capacitor/ios": "^6.1.0"
+  }
+}
