@@ -1,6 +1,16 @@
 import { corsHeaders, jsonResponse, requireAdminUser } from '../_shared/supabaseAdmin.ts';
 
-const ALLOWED_STATUSES = new Set(['pending', 'reviewing', 'approved', 'rejected']);
+const ALLOWED_STATUSES = new Set([
+  'Solicitação enviada',
+  'Em análise',
+  'Proposta enviada',
+  'Confirmada',
+  'Cancelada',
+  'pending',
+  'reviewing',
+  'approved',
+  'rejected'
+]);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {

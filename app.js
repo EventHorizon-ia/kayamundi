@@ -837,14 +837,19 @@
     switch (status) {
       case 'pending':
       case 'Solicitação enviada':
-        return { label: 'Solicitação recebida', pillClass: 'status-pill--pending' };
+        return { label: 'Solicitação enviada', pillClass: 'status-pill--pending' };
       case 'reviewing':
+      case 'Em análise':
       case 'Em curadoria':
         return { label: 'Em análise', pillClass: 'status-pill--reviewing' };
+      case 'Proposta enviada':
+        return { label: 'Proposta enviada', pillClass: 'status-pill--reviewing' };
       case 'approved':
-        return { label: 'Viagem aprovada', pillClass: 'status-pill--approved' };
+      case 'Confirmada':
+        return { label: 'Confirmada', pillClass: 'status-pill--approved' };
       case 'rejected':
-        return { label: 'Recusada', pillClass: 'status-pill--rejected' };
+      case 'Cancelada':
+        return { label: 'Cancelada', pillClass: 'status-pill--rejected' };
       default:
         return { label: status || 'Em análise', pillClass: '' };
     }

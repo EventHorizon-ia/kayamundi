@@ -80,7 +80,17 @@ alter table public.trip_requests
 
 alter table public.trip_requests
   add constraint trip_requests_status_check
-  check (status in ('pending', 'reviewing', 'approved', 'rejected', 'Solicitação enviada'));
+  check (status in (
+    'Solicitação enviada',
+    'Em análise',
+    'Proposta enviada',
+    'Confirmada',
+    'Cancelada',
+    'pending',
+    'reviewing',
+    'approved',
+    'rejected'
+  ));
 
 comment on table public.trip_requests is 'Solicitações de viagem enviadas pelos clientes Kaya Mundi.';
 
@@ -382,15 +392,19 @@ begin
       v_title := 'Solicitação recebida!';
       v_message := 'Recebemos sua solicitação de viagem. Nossa equipe está analisando as informações e em breve teremos novidades.';
       v_type := 'trip_pending';
-    when 'reviewing' then
+    when 'reviewing', 'Em análise' then
       v_title := 'Sua viagem está em análise!';
-      v_message := 'Nossa equipe está analisando sua solicitação. Avisaremos assim que houver uma atualização.';
+      v_message := 'Nossa equipe está analisando sua solicitação de viagem. Avisaremos assim que houver uma atualização.';
       v_type := 'trip_reviewing';
-    when 'approved' then
-      v_title := 'Sua viagem foi aprovada!';
-      v_message := 'Temos uma ótima notícia! Sua solicitação de viagem foi aprovada pela equipe Kaya Mundi. Acesse o aplicativo para conferir os detalhes.';
+    when 'Proposta enviada' then
+      v_title := 'Sua proposta está pronta!';
+      v_message := 'Nossa equipe preparou uma proposta personalizada para a sua viagem. Acesse o aplicativo para conferir os detalhes.';
+      v_type := 'trip_reviewing';
+    when 'approved', 'Confirmada' then
+      v_title := 'Sua viagem foi confirmada!';
+      v_message := 'Temos uma ótima notícia! Sua solicitação de viagem foi confirmada pela equipe Kaya Mundi. Acesse o aplicativo para conferir os detalhes.';
       v_type := 'trip_approved';
-    when 'rejected' then
+    when 'rejected', 'Cancelada' then
       v_title := 'Atualização sobre sua viagem.';
       v_message := 'Sua solicitação foi analisada pela equipe Kaya Mundi. Entre em contato com nossa equipe para obter mais informações.';
       v_type := 'trip_rejected';
