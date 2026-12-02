@@ -2019,11 +2019,6 @@
 
     document.getElementById('reserveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const submitBtn = e.target.querySelector('button[type="submit"]');
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Enviando solicitação...';
-      }
 
       const dateRange = document.getElementById('resMonth').value.trim() || d.bestPeriod;
       const travelers = document.getElementById('resGuests').value;
