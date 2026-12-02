@@ -58,7 +58,6 @@
     screenContainer: document.getElementById('screenContainer'),
     authOverlay: document.getElementById('authOverlay'),
     detailOverlay: document.getElementById('detailOverlay'),
-    notificationsOverlay: document.getElementById('notificationsOverlay'),
     sheetBackdrop: document.getElementById('sheetBackdrop'),
     bottomSheet: document.getElementById('bottomSheet'),
     lightbox: document.getElementById('lightbox'),
@@ -1240,19 +1239,13 @@
             <span class="brand-tag">Viagens sob medida</span>
           </div>
         </div>
-        <div class="header-actions">
-          <button class="icon-pill-btn" type="button" aria-label="Central de notificações" data-action="open-notifications">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            ${renderUnreadBadge()}
-          </button>
-          <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
-            ${
-              state.session
-                ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
-                : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
-            }
-          </button>
-        </div>
+        <button class="icon-pill-btn" type="button" aria-label="${state.session ? 'Atendimento Concierge' : 'Entrar na conta'}" data-action="${state.session ? 'concierge' : 'open-auth'}">
+          ${
+            state.session
+              ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
+              : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5"/></svg>`
+          }
+        </button>
       </header>
 
       <section class="welcome-block">
@@ -1782,12 +1775,6 @@
           <span>Favoritos salvos</span>
           <span class="pref-val">${state.favorites.size} destinos</span>
         </div>
-        <div class="pref-item">
-          <span>Notificações</span>
-          <button class="notif-read-btn" type="button" data-action="open-notifications">
-            ${getUnreadCount() ? `${getUnreadCount()} não lida(s)` : 'Abrir central'}
-          </button>
-        </div>
       </div>
 
       <div class="screen-pad" style="padding-top: 0;">
@@ -2159,10 +2146,6 @@
       });
     });
 
-    els.screenContainer.querySelectorAll('[data-action="open-notifications"]').forEach((btn) => {
-      btn.addEventListener('click', openNotifications);
-    });
-
     els.screenContainer.querySelectorAll('[data-action="edit-profile"]').forEach((btn) => {
       btn.addEventListener('click', openEditProfileSheet);
     });
@@ -2324,13 +2307,46 @@
           }
         },
         onNotificationTap() {
-          openNotifications();
+          setActiveTab('trips');
         }
       });
     }
   }
 
+  function requestNotificationPermissionOnLaunch() {
+    if (Push && Push.isNative()) {
+      if (state.session && state.session.user) {
+        Push.requestPermissionAndRegister(state.session.user.id);
+      }
+      return;
+    }
+
+    if (typeof Notification === 'undefined' || Notification.permission !== 'default') {
+      return;
+    }
+
+    try {
+      const maybePromise = Notification.requestPermission();
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(() => {});
+      }
+    } catch (_) {
+      // Alguns navegadores exigem interação do usuário para exibir o prompt
+    }
+
+    // Garante o pedido na primeira interação caso o navegador bloqueie o pedido automático no load
+    const askOnFirstTap = () => {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try {
+          Notification.requestPermission().catch(() => {});
+        } catch (_) {}
+      }
+    };
+    window.addEventListener('pointerdown', askOnFirstTap, { once: true, passive: true });
+  }
+
   async function initApp() {
+    requestNotificationPermissionOnLaunch();
     renderCurrentTab();
 
     if (!isPwaInstalled) {
@@ -2380,7 +2396,6 @@
         state.myTrips = [];
         state.tripsError = '';
         state.notifications = [];
-        closeNotifications();
         renderCurrentTab();
       }
     });
