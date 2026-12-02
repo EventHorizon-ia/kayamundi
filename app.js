@@ -20,6 +20,7 @@
     tripsError: '',
     notifications: [],
     notificationsLoading: false,
+    notificationsError: '',
     notificationsOpen: false,
     notificationsUnsubscribe: null,
     activeDetailId: null,
@@ -918,20 +919,32 @@
   async function loadNotificationsForUser(userId) {
     if (!userId || !Auth.isConfigured()) {
       state.notifications = [];
+      state.notificationsError = '';
       return;
     }
     state.notificationsLoading = true;
+    state.notificationsError = '';
     if (state.notificationsOpen) renderNotificationsOverlay();
 
-    const { data } = await Auth.getNotifications(userId);
-    state.notifications = (data || []).sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-    state.notificationsLoading = false;
-
-    if (state.notificationsOpen) renderNotificationsOverlay();
-    if (state.activeTab === 'home' || state.activeTab === 'profile') {
-      renderCurrentTab();
+    try {
+      const { data, error } = await Auth.getNotifications(userId);
+      if (error) {
+        state.notifications = [];
+        state.notificationsError = error;
+      } else {
+        state.notifications = (data || []).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      }
+    } catch (err) {
+      state.notifications = [];
+      state.notificationsError = (err && err.message) || 'Erro ao carregar notificações.';
+    } finally {
+      state.notificationsLoading = false;
+      if (state.notificationsOpen) renderNotificationsOverlay();
+      if (state.activeTab === 'home' || state.activeTab === 'profile') {
+        renderCurrentTab();
+      }
     }
   }
 
@@ -961,6 +974,25 @@
           showToast(newNotif.title || 'Nova notificação Kaya Mundi');
           if (state.activeTab === 'home' || state.activeTab === 'profile') {
             renderCurrentTab();
+          }
+        }
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+              navigator.serviceWorker.ready.then((reg) => {
+                reg.showNotification(newNotif.title || 'Kaya Mundi', {
+                  body: newNotif.message || '',
+                  icon: 'images/icon-192.png'
+                });
+              });
+            } else {
+              new Notification(newNotif.title || 'Kaya Mundi', {
+                body: newNotif.message || '',
+                icon: 'images/icon-192.png'
+              });
+            }
+          } catch (_) {
+            // ignora caso o navegador bloqueie Notification fora de SW
           }
         }
       },
@@ -1091,6 +1123,13 @@
               <div class="notif-skeleton"></div>
               <div class="notif-skeleton"></div>
             `
+            : state.notificationsError
+            ? `<div class="screen-pad" style="padding: 8px 0;">
+                <div class="auth-banner auth-banner--error">${escapeHtml(state.notificationsError)}</div>
+                <button class="btn-outline-dark" type="button" data-action="reload-notifications">
+                  Tentar novamente
+                </button>
+              </div>`
             : state.notifications.length
             ? `<div class="notif-list">
                 ${state.notifications
@@ -1145,6 +1184,11 @@
 
     const markAllBtn = els.notificationsOverlay.querySelector('[data-action="mark-all-read"]');
     if (markAllBtn) markAllBtn.addEventListener('click', markAllNotificationsAsRead);
+
+    const reloadNotifBtn = els.notificationsOverlay.querySelector('[data-action="reload-notifications"]');
+    if (reloadNotifBtn && state.session && state.session.user) {
+      reloadNotifBtn.addEventListener('click', () => loadNotificationsForUser(state.session.user.id));
+    }
 
     const enablePushBtn = els.notificationsOverlay.querySelector('[data-action="enable-push"]');
     if (enablePushBtn && state.session && state.session.user && Push) {
