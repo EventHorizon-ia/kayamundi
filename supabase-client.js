@@ -271,7 +271,7 @@
           date_range: cleanDateRange,
           travelers: cleanTravelers,
           notes: cleanNotes || null,
-          status: 'pending'
+          status: 'Solicitação enviada'
         })
         .select('id, destination_id, date_range, travelers, notes, status, designer, created_at')
         .single();

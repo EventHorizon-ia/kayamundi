@@ -99,7 +99,9 @@ create trigger on_trip_requests_updated
 alter table public.trip_requests enable row level security;
 
 drop policy if exists "Cliente visualiza suas próprias viagens" on public.trip_requests;
+drop policy if exists "Usuário consulta apenas suas próprias solicitações" on public.trip_requests;
 drop policy if exists "Cliente cria solicitação apenas como pending" on public.trip_requests;
+drop policy if exists "Usuário insere apenas suas próprias solicitações pendentes" on public.trip_requests;
 drop policy if exists "Apenas admin atualiza status da viagem" on public.trip_requests;
 
 create policy "Cliente visualiza suas próprias viagens"
@@ -112,7 +114,7 @@ create policy "Cliente cria solicitação apenas como pending"
   on public.trip_requests
   for insert
   to authenticated
-  with check (auth.uid() = user_id and status = 'pending');
+  with check (auth.uid() = user_id and status in ('pending', 'Solicitação enviada'));
 
 create policy "Apenas admin atualiza status da viagem"
   on public.trip_requests
