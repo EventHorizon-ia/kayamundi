@@ -361,6 +361,140 @@
       }));
 
       return { destinations, experiences };
+    },
+
+    // ----------------------------------------------------------------
+    // Central de Notificações — public.notifications + Realtime
+    // ----------------------------------------------------------------
+
+    async getNotifications(userId) {
+      if (!client || !userId) return { data: [], error: null };
+      const { data, error } = await client
+        .from('notifications')
+        .select('id, user_id, title, message, type, related_trip_id, related_package_id, is_read, read_at, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (error) {
+        console.warn('[KayaAuth] Erro ao buscar notificações:', error.message);
+        return { data: [], error: error.message };
+      }
+      return { data: data || [], error: null };
+    },
+
+    async markNotificationRead(userId, notificationId) {
+      ensureConfigured();
+      const { error } = await client
+        .from('notifications')
+        .update({
+          is_read: true,
+          read_at: new Date().toISOString()
+        })
+        .eq('id', notificationId)
+        .eq('user_id', userId);
+
+      if (error) {
+        console.warn('[KayaAuth] Erro ao marcar notificação como lida:', error.message);
+        throw new Error('Não foi possível atualizar a notificação.');
+      }
+    },
+
+    async markAllNotificationsRead(userId) {
+      ensureConfigured();
+      const { error } = await client
+        .from('notifications')
+        .update({
+          is_read: true,
+          read_at: new Date().toISOString()
+        })
+        .eq('user_id', userId)
+        .eq('is_read', false);
+
+      if (error) {
+        console.warn('[KayaAuth] Erro ao marcar todas como lidas:', error.message);
+        throw new Error('Não foi possível marcar todas as notificações como lidas.');
+      }
+    },
+
+    subscribeNotifications(userId, { onInsert, onUpdate } = {}) {
+      if (!client || !userId) return () => {};
+
+      const channelName = `kaya-notifications-${userId}`;
+      const channel = client
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${userId}`
+          },
+          (payload) => {
+            if (typeof onInsert === 'function' && payload.new) {
+              onInsert(payload.new);
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${userId}`
+          },
+          (payload) => {
+            if (typeof onUpdate === 'function' && payload.new) {
+              onUpdate(payload.new);
+            }
+          }
+        )
+        .subscribe();
+
+      return () => {
+        try {
+          client.removeChannel(channel);
+        } catch (_) {
+          // ignora erro ao remover canal
+        }
+      };
+    },
+
+    // ----------------------------------------------------------------
+    // Tokens de Push (Android / iOS / Web) — public.device_tokens
+    // ----------------------------------------------------------------
+
+    async registerDeviceToken(userId, { token, platform, deviceId = null, appVersion = null }) {
+      if (!client || !userId || !token) return;
+      const { error } = await client
+        .from('device_tokens')
+        .upsert(
+          {
+            user_id: userId,
+            token: String(token).trim(),
+            platform,
+            device_id: deviceId,
+            app_version: appVersion,
+            is_active: true,
+            last_seen_at: new Date().toISOString()
+          },
+          { onConflict: 'user_id,token' }
+        );
+
+      if (error) {
+        console.warn('[KayaAuth] Erro ao registrar token de push:', error.message);
+      }
+    },
+
+    async deactivateDeviceToken(userId, token) {
+      if (!client || !userId || !token) return;
+      await client
+        .from('device_tokens')
+        .update({ is_active: false })
+        .eq('user_id', userId)
+        .eq('token', token);
     }
   };
 
@@ -606,140 +740,6 @@
         throw new Error(data.error);
       }
       return data;
-    },
-
-    // ----------------------------------------------------------------
-    // Central de Notificações — public.notifications + Realtime
-    // ----------------------------------------------------------------
-
-    async getNotifications(userId) {
-      if (!client || !userId) return { data: [], error: null };
-      const { data, error } = await client
-        .from('notifications')
-        .select('id, user_id, title, message, type, related_trip_id, related_package_id, is_read, read_at, created_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      if (error) {
-        console.warn('[KayaAuth] Erro ao buscar notificações:', error.message);
-        return { data: [], error: error.message };
-      }
-      return { data: data || [], error: null };
-    },
-
-    async markNotificationRead(userId, notificationId) {
-      ensureConfigured();
-      const { error } = await client
-        .from('notifications')
-        .update({
-          is_read: true,
-          read_at: new Date().toISOString()
-        })
-        .eq('id', notificationId)
-        .eq('user_id', userId);
-
-      if (error) {
-        console.warn('[KayaAuth] Erro ao marcar notificação como lida:', error.message);
-        throw new Error('Não foi possível atualizar a notificação.');
-      }
-    },
-
-    async markAllNotificationsRead(userId) {
-      ensureConfigured();
-      const { error } = await client
-        .from('notifications')
-        .update({
-          is_read: true,
-          read_at: new Date().toISOString()
-        })
-        .eq('user_id', userId)
-        .eq('is_read', false);
-
-      if (error) {
-        console.warn('[KayaAuth] Erro ao marcar todas como lidas:', error.message);
-        throw new Error('Não foi possível marcar todas as notificações como lidas.');
-      }
-    },
-
-    subscribeNotifications(userId, { onInsert, onUpdate } = {}) {
-      if (!client || !userId) return () => {};
-
-      const channelName = `kaya-notifications-${userId}`;
-      const channel = client
-        .channel(channelName)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${userId}`
-          },
-          (payload) => {
-            if (typeof onInsert === 'function' && payload.new) {
-              onInsert(payload.new);
-            }
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${userId}`
-          },
-          (payload) => {
-            if (typeof onUpdate === 'function' && payload.new) {
-              onUpdate(payload.new);
-            }
-          }
-        )
-        .subscribe();
-
-      return () => {
-        try {
-          client.removeChannel(channel);
-        } catch (_) {
-          // ignora erro ao remover canal
-        }
-      };
-    },
-
-    // ----------------------------------------------------------------
-    // Tokens de Push (Android / iOS / Web) — public.device_tokens
-    // ----------------------------------------------------------------
-
-    async registerDeviceToken(userId, { token, platform, deviceId = null, appVersion = null }) {
-      if (!client || !userId || !token) return;
-      const { error } = await client
-        .from('device_tokens')
-        .upsert(
-          {
-            user_id: userId,
-            token: String(token).trim(),
-            platform,
-            device_id: deviceId,
-            app_version: appVersion,
-            is_active: true,
-            last_seen_at: new Date().toISOString()
-          },
-          { onConflict: 'user_id,token' }
-        );
-
-      if (error) {
-        console.warn('[KayaAuth] Erro ao registrar token de push:', error.message);
-      }
-    },
-
-    async deactivateDeviceToken(userId, token) {
-      if (!client || !userId || !token) return;
-      await client
-        .from('device_tokens')
-        .update({ is_active: false })
-        .eq('user_id', userId)
-        .eq('token', token);
     }
   };
 })();
