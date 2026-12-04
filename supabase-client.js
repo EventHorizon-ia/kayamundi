@@ -729,6 +729,30 @@
       return data;
     },
 
+    async updateTravelPackage(packageId, { title, subtitle, country, region, description }) {
+      ensureConfigured();
+      if (!packageId) throw new Error('ID do pacote inválido.');
+
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) throw new Error('Informe o título do pacote.');
+
+      const { data, error } = await client
+        .from('travel_packages')
+        .update({
+          title: cleanTitle,
+          subtitle: String(subtitle || '').trim() || null,
+          country: String(country || '').trim() || null,
+          region: String(region || '').trim() || null,
+          description: String(description || '').trim() || null
+        })
+        .eq('id', packageId)
+        .select('id, slug, title, subtitle, country, region, description, status, published_at, created_at')
+        .single();
+
+      if (error) throw new Error(translateAuthError(error));
+      return data;
+    },
+
     async publishTravelPackage(packageId) {
       ensureConfigured();
       const { data, error } = await client

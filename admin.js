@@ -456,6 +456,45 @@
       `;
     }
 
+    if (state.modal.type === 'package') {
+      const p = state.modal.item || {};
+      return `
+        <div class="modal-backdrop" id="modalBackdrop">
+          <div class="modal-card">
+            <h2 class="serif-title" style="margin-bottom: 14px;">Editar pacote</h2>
+            <form id="pkgModalForm">
+              <div class="form-group">
+                <label class="form-label">Título</label>
+                <input class="form-control" name="title" value="${escapeHtml(p.title || '')}" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Subtítulo</label>
+                <input class="form-control" name="subtitle" value="${escapeHtml(p.subtitle || '')}" />
+              </div>
+              <div class="modal-grid-2">
+                <div class="form-group">
+                  <label class="form-label">País</label>
+                  <input class="form-control" name="country" value="${escapeHtml(p.country || '')}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Região</label>
+                  <input class="form-control" name="region" value="${escapeHtml(p.region || '')}" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Descrição</label>
+                <textarea class="form-control" name="description" rows="3">${escapeHtml(p.description || '')}</textarea>
+              </div>
+              <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button class="btn-secondary" type="button" id="closeModalBtn">Cancelar</button>
+                <button class="btn-primary" type="submit" id="saveModalBtn">Salvar pacote</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
     const exp = state.modal.item || {};
     const isEditExp = Boolean(exp.id);
     const destOptions = state.destinations.length
@@ -569,6 +608,7 @@
                       </div>
                       ${pkg.subtitle ? `<p class="card-meta">${escapeHtml(pkg.subtitle)}</p>` : ''}
                       <div class="card-actions">
+                        <button class="btn-secondary" type="button" data-edit-pkg="${escapeHtml(pkg.id)}">Editar</button>
                         ${
                           !isPublished
                             ? `<button class="btn-secondary" type="button" data-publish-pkg="${escapeHtml(pkg.id)}">Publicar</button>`
@@ -855,6 +895,15 @@
       });
     });
 
+    root.querySelectorAll('[data-edit-pkg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = state.packages.find((p) => p.id === btn.dataset.editPkg);
+        if (!item) return;
+        state.modal = { type: 'package', item };
+        renderDashboard();
+      });
+    });
+
     root.querySelectorAll('[data-notify-pkg]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.notifyPkg;
@@ -864,7 +913,11 @@
         try {
           const res = await Admin.notifyNewPackage(id, 'all');
           const count = res && typeof res.created_notifications === 'number' ? res.created_notifications : 0;
-          showToast(`Notificação enviada (${count} cliente(s) notificado(s)).`);
+          showToast(
+            count > 0
+              ? `Notificação enviada (${count} cliente(s) notificado(s)).`
+              : 'Os clientes já foram notificados deste pacote.'
+          );
         } catch (err) {
           showToast(err.message || 'Erro ao notificar clientes');
         } finally {
@@ -872,6 +925,37 @@
           btn.textContent = 'Notificar todos os clientes';
         }
       });
+    });
+
+    document.getElementById('pkgModalForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const existing = state.modal?.item || {};
+      const btn = document.getElementById('saveModalBtn');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+
+      try {
+        const saved = await Admin.updateTravelPackage(existing.id, {
+          title: fd.get('title'),
+          subtitle: fd.get('subtitle'),
+          country: fd.get('country'),
+          region: fd.get('region'),
+          description: fd.get('description')
+        });
+        state.packages = state.packages.map((p) => (p.id === saved.id ? saved : p));
+        state.modal = null;
+        renderDashboard();
+        showToast(
+          saved.status === 'published'
+            ? 'Pacote atualizado! Os clientes serão notificados.'
+            : 'Pacote atualizado.'
+        );
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Salvar pacote';
+        showToast(err.message || 'Erro ao atualizar pacote');
+      }
     });
 
     document.getElementById('closeModalBtn')?.addEventListener('click', () => {
