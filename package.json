@@ -4,6 +4,7 @@
   "private": true,
   "description": "Aplicativo Kaya Mundi — Viagens Autorais & Sob Medida",
   "scripts": {
+    "vapid:generate": "node scripts/generate-vapid-keys.mjs",
     "cap:sync": "npx cap sync",
     "cap:android": "npx cap open android",
     "cap:ios": "npx cap open ios"

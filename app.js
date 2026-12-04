@@ -982,13 +982,22 @@
               navigator.serviceWorker.ready.then((reg) => {
                 reg.showNotification(newNotif.title || 'Kaya Mundi', {
                   body: newNotif.message || '',
-                  icon: 'images/icon-192.png'
+                  icon: 'images/icon-192.png',
+                  // Mesmo `tag` usado pelo Web Push: evita notificação duplicada
+                  // quando o app está aberto e o push chega pelo servidor.
+                  tag: `kaya-${newNotif.id}`,
+                  data: {
+                    notification_id: newNotif.id,
+                    type: newNotif.type || 'general',
+                    related_trip_id: newNotif.related_trip_id || ''
+                  }
                 });
               });
             } else {
               new Notification(newNotif.title || 'Kaya Mundi', {
                 body: newNotif.message || '',
-                icon: 'images/icon-192.png'
+                icon: 'images/icon-192.png',
+                tag: `kaya-${newNotif.id}`
               });
             }
           } catch (_) {
@@ -1080,6 +1089,10 @@
     const canAskWebPush =
       Push &&
       !Push.isNative() &&
+      typeof Push.isWebPushSupported === 'function' &&
+      Push.isWebPushSupported() &&
+      typeof Push.hasVapidKey === 'function' &&
+      Push.hasVapidKey() &&
       typeof Notification !== 'undefined' &&
       Notification.permission === 'default';
 
@@ -1194,7 +1207,17 @@
     if (enablePushBtn && state.session && state.session.user && Push) {
       enablePushBtn.addEventListener('click', async () => {
         const res = await Push.requestPermissionAndRegister(state.session.user.id);
-        showToast(res.granted ? 'Notificações ativadas neste dispositivo!' : 'Permissão não concedida no navegador.');
+        if (res.granted) {
+          showToast('Notificações ativadas neste dispositivo!');
+        } else if (res.reason === 'not-configured') {
+          showToast('Push web ainda não configurado no servidor.');
+        } else if (res.reason === 'unsupported') {
+          showToast('Este navegador não suporta notificações push.');
+        } else if (res.reason === 'storage-error') {
+          showToast('Não foi possível salvar a inscrição de push. Tente novamente.');
+        } else {
+          showToast('Permissão não concedida no navegador.');
+        }
         renderNotificationsOverlay();
       });
     }
@@ -2178,6 +2201,27 @@
         const checked = input.checked;
         input.disabled = true;
         try {
+          if (field === 'push_opt_in' && Push) {
+            if (checked) {
+              const res = await Push.requestPermissionAndRegister(state.session.user.id);
+              if (!res.granted) {
+                input.checked = false;
+                showToast(
+                  res.reason === 'not-configured'
+                    ? 'Push web ainda não configurado no servidor.'
+                    : res.reason === 'unsupported'
+                      ? 'Este navegador não suporta notificações push.'
+                      : res.reason === 'storage-error'
+                        ? 'Não foi possível salvar a inscrição de push. Tente novamente.'
+                        : 'Permissão de notificação não concedida.'
+                );
+                return;
+              }
+            } else {
+              await Push.disableWebPush(state.session.user.id);
+            }
+          }
+
           const updated = await Auth.updateNotificationPreferences(state.session.user.id, {
             pushOptIn: field === 'push_opt_in' ? checked : undefined,
             whatsappOptIn: field === 'whatsapp_opt_in' ? checked : undefined
@@ -2227,6 +2271,11 @@
     els.screenContainer.querySelectorAll('[data-action="logout"]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         try {
+          const userId =
+            state.session && state.session.user ? state.session.user.id : null;
+          if (Push && Push.clearForUser && userId) {
+            await Push.clearForUser(userId);
+          }
           await Auth.signOut();
           state.session = null;
           state.profile = null;
@@ -2357,6 +2406,7 @@
 
     if (Push) {
       Push.initForUser(user.id, {
+        pushOptIn: !state.profile || state.profile.push_opt_in !== false,
         onForegroundNotification(notif) {
           loadNotificationsForUser(user.id);
           if (notif && notif.title) {
@@ -2371,38 +2421,72 @@
   }
 
   function requestNotificationPermissionOnLaunch() {
-    if (Push && Push.isNative()) {
-      if (state.session && state.session.user) {
-        Push.requestPermissionAndRegister(state.session.user.id);
-      }
-      return;
+    // No Web Push a permissão é solicitada somente por ação do usuário
+    // (botão "Ativar" na Central de Notificações ou toggle do Perfil).
+    // No app nativo, `syncNotificationsAndPush` chama Push.initForUser no login.
+  }
+
+  async function handleNotificationClick(data) {
+    if (!state.session || !data) return;
+
+    if (data.related_trip_id) {
+      closeNotifications();
+      setActiveTab('trips');
+    } else {
+      await openNotifications();
     }
 
-    if (typeof Notification === 'undefined' || Notification.permission !== 'default') {
-      return;
+    if (data.notification_id) {
+      markNotificationAsRead(data.notification_id);
     }
+  }
 
+  async function handleNotificationDeepLink() {
     try {
-      const maybePromise = Notification.requestPermission();
-      if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(() => {});
-      }
-    } catch (_) {
-      // Alguns navegadores exigem interação do usuário para exibir o prompt
-    }
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      const notificationId = params.get('notif');
 
-    // Garante o pedido na primeira interação caso o navegador bloqueie o pedido automático no load
-    const askOnFirstTap = () => {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        try {
-          Notification.requestPermission().catch(() => {});
-        } catch (_) {}
-      }
-    };
-    window.addEventListener('pointerdown', askOnFirstTap, { once: true, passive: true });
+      if (!tab && !notificationId) return;
+      if (!state.session) return;
+
+      if (tab === 'trips') setActiveTab('trips');
+      if (notificationId) await openNotifications();
+
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('notif');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    } catch (_) {
+      // ignora URL malformada
+    }
+  }
+
+  function bindServiceWorkerMessages() {
+    if (!('serviceWorker' in navigator)) return;
+
+    navigator.serviceWorker.ready
+      .then((registration) => {
+        registration.addEventListener('message', (event) => {
+          const payload = event.data || {};
+
+          if (payload.type === 'kaya-push-subscription-change') {
+            if (state.session && state.session.user && Push && Push.resubscribeWebPush) {
+              Push.resubscribeWebPush(state.session.user.id);
+            }
+            return;
+          }
+
+          if (payload.type === 'kaya-notification-click') {
+            handleNotificationClick(payload.data || {});
+          }
+        });
+      })
+      .catch(() => {});
   }
 
   async function initApp() {
+    bindServiceWorkerMessages();
     requestNotificationPermissionOnLaunch();
     renderCurrentTab();
 
@@ -2423,13 +2507,17 @@
       await syncNotificationsAndPush(session.user);
       closeAuth();
       renderCurrentTab();
+      handleNotificationDeepLink();
     } else {
       renderCurrentTab();
       openAuth('welcome');
     }
 
     Auth.onAuthStateChange((event, nextSession) => {
+      const previousUserId =
+        state.session && state.session.user ? state.session.user.id : null;
       state.session = nextSession || null;
+
       if (nextSession && nextSession.user) {
         // Adia chamadas ao Supabase para fora do lock interno de onAuthStateChange (evita deadlock no supabase-js v2)
         setTimeout(async () => {
@@ -2440,11 +2528,15 @@
               closeAuth();
             }
             renderCurrentTab();
+            handleNotificationDeepLink();
           } catch (err) {
             console.warn('[KayaMundi] Erro ao sincronizar sessão:', err);
           }
         }, 0);
       } else if (event === 'SIGNED_OUT') {
+        if (Push && Push.clearForUser && previousUserId) {
+          Push.clearForUser(previousUserId);
+        }
         stopNotificationsRealtime();
         state.profile = null;
         state.profileError = '';

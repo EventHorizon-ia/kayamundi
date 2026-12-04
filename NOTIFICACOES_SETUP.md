@@ -72,6 +72,9 @@ Configure via CLI (`supabase secrets set CHAVE=valor`) ou no painel **Edge Funct
 | `FIREBASE_PROJECT_ID` | Push | ID do projeto no Firebase Console |
 | `FIREBASE_CLIENT_EMAIL` | Push | E-mail da Service Account (`firebase-adminsdk-...`) |
 | `FIREBASE_PRIVATE_KEY` | Push | Chave privada PEM da Service Account (com `\n` preservados) |
+| `VAPID_PUBLIC_KEY` | Web Push | Chave pública VAPID (também vai no frontend/Vercel) |
+| `VAPID_PRIVATE_KEY` | Web Push | Chave privada VAPID (apenas nas Supabase Secrets) |
+| `VAPID_SUBJECT` | Web Push | Contato exigido pelo protocolo (`mailto:...` ou `https://...`) |
 | `WHATSAPP_ACCESS_TOKEN` | WhatsApp | Token permanente de System User da Meta |
 | `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp | Phone Number ID do WhatsApp Business |
 | `WHATSAPP_API_VERSION` | WhatsApp | Versão da Graph API (ex.: `v21.0`) |
@@ -117,6 +120,61 @@ Como o Kaya Mundi atual é HTML/CSS/JS, notificações push nativas confiáveis 
    - No Firebase Console > **Cloud Messaging > Apple app configuration**, faça upload da chave `.p8` (assim o FCM envia automaticamente via APNs para o iOS).
    - No Xcode (`npx cap open ios`), habilite a capability **Push Notifications** e **Background Modes > Remote notifications**.
 4. **Testes em dispositivos reais:** O envio de push nativo só pode ser considerado validado após testes em dispositivos físicos Android e iOS (o simulador iOS não recebe push APNs remoto).
+
+---
+
+## 4.1 Web Push (PWA — navegador, Android e iOS instalado)
+
+O Web Push é independente do FCM: ele usa VAPID e a subscription do navegador. Funciona em:
+
+- Chrome/Edge/Firefox no desktop e Android;
+- Safari/iOS 16.4+ **somente com o PWA instalado na tela de início**;
+- requer HTTPS (localhost é aceito para testes).
+
+### 1. Gerar as chaves VAPID
+
+```bash
+npm run vapid:generate
+```
+
+O comando cria `.vapid-keys.json` (ignorado pelo Git) e imprime a chave pública.
+
+### 2. Configurar os secrets no Supabase
+
+Via CLI (requer Supabase CLI instalado e autenticado):
+
+```bash
+supabase secrets set \
+  VAPID_PUBLIC_KEY="<publicKey>" \
+  VAPID_PRIVATE_KEY="<privateKey>" \
+  VAPID_SUBJECT="mailto:contato@kayamundi.com"
+```
+
+Ou pelo painel: **Project Settings → Edge Functions → Secrets** e cadastre as três variáveis.
+
+> **Importante:** `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` precisam ser do mesmo par. Se você rodar `npm run vapid:generate -- --force`, todas as subscriptions existentes deixam de funcionar e os clientes precisam ativar o push novamente.
+
+### 3. Configurar a chave pública no frontend
+
+- **Vercel:** adicione a variável `VAPID_PUBLIC_KEY` com o mesmo `publicKey`.
+- **Local:** preencha `vapidPublicKey` em `supabase-config.js` (ou rode o build da Vercel).
+
+### 4. Deploy da função
+
+```bash
+supabase functions deploy dispatch-notification --no-verify-jwt
+```
+
+### 5. Testar
+
+1. Abra o app instalado como PWA (ou localhost).
+2. Entre na conta e abra **Perfil → Notificações** ou a **Central de notificações**.
+3. Toque em **Ativar** e permita as notificações no navegador.
+4. Confirme que a subscription apareceu em `public.device_tokens` com `platform = 'web'`.
+5. Gere uma notificação (ex.: altere o status de uma viagem pelo admin) e feche o app. A notificação deve aparecer na tela do dispositivo.
+6. Se não aparecer, confira `notification_deliveries` (canal `push`) e os logs da Edge Function `dispatch-notification`.
+
+> Observação: o Database Webhook em `public.notifications` (INSERT) continua sendo obrigatório para disparar a Edge Function. O Web Push não substitui esse webhook.
 
 ---
 

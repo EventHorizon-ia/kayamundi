@@ -1,5 +1,6 @@
 import { corsHeaders, getSupabaseAdmin, jsonResponse } from '../_shared/supabaseAdmin.ts';
 import { isFcmConfigured, sendPushNotification } from '../_shared/fcm.ts';
+import { isWebPushConfigured, sendWebPush, type WebPushSubscription } from '../_shared/webpush.ts';
 import { isWhatsAppConfigured, normalizePhoneE164, sendWhatsAppTemplate } from '../_shared/whatsapp.ts';
 
 interface NotificationRow {
@@ -81,7 +82,13 @@ async function processPushChannel(
   notification: NotificationRow,
   pushOptIn: boolean
 ) {
-  const acquired = await acquireDeliveryLock(admin, notification.id, notification.user_id, 'push', 'fcm');
+  const acquired = await acquireDeliveryLock(
+    admin,
+    notification.id,
+    notification.user_id,
+    'push',
+    'webpush+fcm'
+  );
   if (!acquired) {
     return { channel: 'push', status: 'duplicate_skipped' };
   }
@@ -92,14 +99,6 @@ async function processPushChannel(
       error_message: 'Cliente optou por não receber notificações push.'
     });
     return { channel: 'push', status: 'skipped' };
-  }
-
-  if (!isFcmConfigured()) {
-    await finalizeDelivery(admin, notification.id, 'push', {
-      status: 'skipped',
-      error_message: 'Credenciais FCM ainda não configuradas nas Supabase Secrets.'
-    });
-    return { channel: 'push', status: 'skipped_unconfigured' };
   }
 
   const { data: tokens, error: tokenErr } = await admin
@@ -116,51 +115,180 @@ async function processPushChannel(
     return { channel: 'push', status: 'skipped_no_tokens' };
   }
 
-  const results = await Promise.all(
-    tokens.map(async (device) => {
-      const res = await sendPushNotification({
-        token: device.token,
-        platform: device.platform,
-        title: notification.title,
-        body: notification.message,
-        data: {
-          notification_id: notification.id,
-          type: notification.type,
-          related_trip_id: notification.related_trip_id || '',
-          related_package_id: notification.related_package_id || ''
-        }
+  const webTokens = tokens.filter((device) => device.platform === 'web');
+  const nativeTokens = tokens.filter((device) => device.platform !== 'web');
+  const outcomes: Array<{
+    ok: boolean;
+    platform: string;
+    messageId?: string;
+    error?: string;
+  }> = [];
+
+  // Uma subscription web pertence ao navegador, não ao usuário. Se o mesmo
+  // navegador foi usado por outra conta (logout sem unsubscribe, sessão
+  // expirada etc.), apenas o registro mais recente deve receber os pushes.
+  const webTokenOwner = new Map<string, string>();
+  for (const device of webTokens) {
+    if (webTokenOwner.has(device.token)) continue;
+
+    const { data: ownerRows } = await admin
+      .from('device_tokens')
+      .select('id')
+      .eq('token', device.token)
+      .eq('is_active', true)
+      .order('last_seen_at', { ascending: false })
+      .limit(1);
+
+    webTokenOwner.set(
+      device.token,
+      ownerRows && ownerRows[0] ? ownerRows[0].id : device.id
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // Web Push (PWA / navegador) — VAPID, independente do FCM
+  // ---------------------------------------------------------------
+  if (webTokens.length > 0) {
+    if (!isWebPushConfigured()) {
+      outcomes.push({
+        ok: false,
+        platform: 'web',
+        error: 'VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY não configuradas nas Supabase Secrets.'
       });
+    } else {
+      for (const device of webTokens) {
+        const winnerId = webTokenOwner.get(device.token);
+        if (winnerId && winnerId !== device.id) {
+          // Registro antigo do mesmo navegador: desativa sem contar como falha.
+          await admin
+            .from('device_tokens')
+            .update({ is_active: false })
+            .eq('id', device.id);
+          continue;
+        }
 
-      if (res.invalidToken) {
-        await admin
-          .from('device_tokens')
-          .update({ is_active: false })
-          .eq('id', device.id);
+        let subscription: WebPushSubscription;
+
+        try {
+          subscription = JSON.parse(device.token);
+        } catch (_) {
+          outcomes.push({
+            ok: false,
+            platform: 'web',
+            error: 'Token web não é uma subscription JSON válida.'
+          });
+          continue;
+        }
+
+        const result = await sendWebPush(subscription, {
+          title: notification.title,
+          body: notification.message,
+          icon: 'images/icon-192.png',
+          badge: 'images/icon-192.png',
+          tag: `kaya-${notification.id}`,
+          data: {
+            notification_id: notification.id,
+            type: notification.type,
+            related_trip_id: notification.related_trip_id || '',
+            related_package_id: notification.related_package_id || ''
+          }
+        });
+
+        if (result.gone) {
+          await admin
+            .from('device_tokens')
+            .update({ is_active: false })
+            .eq('id', device.id);
+        }
+
+        outcomes.push({
+          ok: result.ok,
+          platform: 'web',
+          error: result.error
+        });
       }
+    }
+  }
 
-      return { deviceId: device.id, platform: device.platform, ...res };
-    })
-  );
+  // ---------------------------------------------------------------
+  // Push nativo (Android / iOS) — FCM
+  // ---------------------------------------------------------------
+  if (nativeTokens.length > 0) {
+    if (!isFcmConfigured()) {
+      outcomes.push({
+        ok: false,
+        platform: 'native',
+        error: 'Credenciais FCM ainda não configuradas nas Supabase Secrets.'
+      });
+    } else {
+      for (const device of nativeTokens) {
+        const result = await sendPushNotification({
+          token: device.token,
+          platform: device.platform,
+          title: notification.title,
+          body: notification.message,
+          data: {
+            notification_id: notification.id,
+            type: notification.type,
+            related_trip_id: notification.related_trip_id || '',
+            related_package_id: notification.related_package_id || ''
+          }
+        });
 
-  const succeeded = results.filter((r) => r.ok);
-  const failed = results.filter((r) => !r.ok);
+        if (result.invalidToken) {
+          await admin
+            .from('device_tokens')
+            .update({ is_active: false })
+            .eq('id', device.id);
+        }
+
+        outcomes.push({
+          ok: result.ok,
+          platform: device.platform,
+          messageId: result.messageId,
+          error: result.error
+        });
+      }
+    }
+  }
+
+  const succeeded = outcomes.filter((outcome) => outcome.ok);
+  const failed = outcomes.filter((outcome) => !outcome.ok);
+  const failureSummary = failed
+    .map((outcome) => `${outcome.platform}: ${outcome.error || 'falha'}`)
+    .join(' | ');
 
   if (succeeded.length > 0) {
     await finalizeDelivery(admin, notification.id, 'push', {
       status: 'sent',
-      provider_message_id: succeeded.map((s) => s.messageId).filter(Boolean).join(','),
-      error_message: failed.length ? `${failed.length} dispositivo(s) falharam` : null,
-      payload: { totalDevices: tokens.length, sent: succeeded.length, failed: failed.length }
+      provider_message_id:
+        succeeded
+          .map((outcome) => outcome.messageId)
+          .filter(Boolean)
+          .join(',') || null,
+      error_message: failed.length ? `${failed.length} envio(s) falharam` : null,
+      payload: {
+        totalDevices: tokens.length,
+        web: webTokens.length,
+        native: nativeTokens.length,
+        sent: succeeded.length,
+        failed: failed.length
+      }
     });
     return { channel: 'push', status: 'sent', sent: succeeded.length };
   }
 
   await finalizeDelivery(admin, notification.id, 'push', {
     status: 'failed',
-    error_message: failed.map((f) => f.error).filter(Boolean).join(' | '),
-    payload: { totalDevices: tokens.length, failed: failed.length }
+    error_message: failureSummary || 'Nenhum envio de push pôde ser concluído.',
+    payload: {
+      totalDevices: tokens.length,
+      web: webTokens.length,
+      native: nativeTokens.length,
+      failed: failed.length
+    }
   });
-  return { channel: 'push', status: 'failed' };
+  return { channel: 'push', status: 'failed', error: failureSummary };
 }
 
 async function processWhatsAppChannel(

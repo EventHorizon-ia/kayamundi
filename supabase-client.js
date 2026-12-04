@@ -468,12 +468,31 @@
 
     async registerDeviceToken(userId, { token, platform, deviceId = null, appVersion = null }) {
       if (!client || !userId || !token) return;
+
+      const cleanToken = String(token).trim();
+
+      // No Web Push a subscription pode mudar (ex.: renovação automática do navegador).
+      // Desativamos o token antigo do mesmo dispositivo para não enviar em duplicidade.
+      if (platform === 'web' && deviceId) {
+        const { error: cleanupError } = await client
+          .from('device_tokens')
+          .update({ is_active: false })
+          .eq('user_id', userId)
+          .eq('platform', 'web')
+          .eq('device_id', deviceId)
+          .neq('token', cleanToken);
+
+        if (cleanupError) {
+          console.warn('[KayaAuth] Erro ao desativar subscription web antiga:', cleanupError.message);
+        }
+      }
+
       const { error } = await client
         .from('device_tokens')
         .upsert(
           {
             user_id: userId,
-            token: String(token).trim(),
+            token: cleanToken,
             platform,
             device_id: deviceId,
             app_version: appVersion,
@@ -485,7 +504,10 @@
 
       if (error) {
         console.warn('[KayaAuth] Erro ao registrar token de push:', error.message);
+        return false;
       }
+
+      return true;
     },
 
     async deactivateDeviceToken(userId, token) {

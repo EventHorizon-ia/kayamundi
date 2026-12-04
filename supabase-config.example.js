@@ -14,5 +14,7 @@ window.KAYA_SUPABASE_CONFIG = {
   // Exemplo: 'https://seu-projeto.supabase.co'
   url: '',
   // Chave pública (anon key) — encontrada em Project Settings > API
-  anonKey: ''
+  anonKey: '',
+  // Chave pública VAPID para Web Push — gerada com `npm run vapid:generate`
+  vapidPublicKey: ''
 };

@@ -2,3 +2,9 @@
 # Ele contém a URL e a chave pública do projeto Supabase.
 # Use supabase-config.example.js como referência.
 supabase-config.js
+
+# Chaves VAPID locais — NUNCA commitar (a privada vira secret no Supabase)
+.vapid-keys.json
+
+# Estado local do Supabase CLI (link do projeto, versão do CLI)
+supabase/.temp/
