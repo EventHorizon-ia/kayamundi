@@ -41,7 +41,7 @@ declare
   v_should_notify boolean := false;
 begin
   -- Só notifica pacotes publicados
-  if new.status <> 'published' then
+  if new.status is distinct from 'published' then
     return new;
   end if;
 
