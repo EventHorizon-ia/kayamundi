@@ -2345,7 +2345,8 @@ img {
   color: #8A3E2B;
 }
 
-.notif-cat--new_package {
+.notif-cat--new_package,
+.notif-cat--package_updated {
   background: #ECE4D4;
   color: var(--ink-primary);
 }

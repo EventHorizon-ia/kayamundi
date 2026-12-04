@@ -883,6 +883,7 @@
       trip_approved: 'Aprovada',
       trip_rejected: 'Atualização',
       new_package: 'Novo pacote',
+      package_updated: 'Pacote atualizado',
       general: 'Kaya Mundi'
     };
     return labels[type] || 'Atualização';

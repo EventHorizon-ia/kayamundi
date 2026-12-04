@@ -831,7 +831,7 @@
         });
         state.packages = [created, ...state.packages];
         renderDashboard();
-        showToast('Pacote salvo! Clique em "Notificar todos os clientes" para disparar.');
+        showToast('Pacote salvo! Os clientes serão notificados automaticamente.');
       } catch (err) {
         btn.disabled = false;
         btn.textContent = 'Salvar pacote publicado';

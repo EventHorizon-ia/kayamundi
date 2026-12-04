@@ -38,6 +38,7 @@ Supabase Realtime          Database Webhook
 1. Acesse o **SQL Editor** do projeto Supabase.
 2. Garanta que `supabase-schema.sql` já foi executado (tabela `profiles`).
 3. Execute o script completo [supabase-notifications-schema.sql](supabase-notifications-schema.sql).
+   - Se o schema já estava aplicado antes das notificações automáticas de pacotes, execute também [supabase-package-notifications.sql](supabase-package-notifications.sql).
 4. Para definir um usuário como administrador (para testar alterações de status e pacotes):
    ```sql
    update public.profiles
@@ -198,7 +199,7 @@ supabase functions deploy dispatch-notification --no-verify-jwt
 | --- | --- | --- |
 | 1–2 | Cliente solicita viagem e recebe notificação in-app | Logar como cliente, enviar reserva em um destino. Conferir `trip_requests` (`pending`) e `notifications` (`Solicitação recebida!`). |
 | 3–7 | Admin altera status (`reviewing`, `approved`, `rejected`) | Chamar `POST /functions/v1/update-trip-status` com JWT de um usuário `role = 'admin'`. Conferir atualização em tempo real na Central de Notificações e em *Minhas viagens*. |
-| 8–9 | Novo pacote publicado | Inserir pacote `status = 'published'` em `travel_packages` e chamar `POST /functions/v1/notify-new-package` (`target: 'all'` ou `target: 'selected'`). |
+| 8–9 | Novo pacote publicado / pacote alterado | Inserir pacote `status = 'published'` em `travel_packages` (o trigger `on_travel_package_notify` notifica todos os clientes automaticamente). Alterar título/descrição de um pacote publicado e conferir a notificação `package_updated`. O endpoint `notify-new-package` continua disponível para reenvio manual de pacotes antigos. |
 | 10 | Marcar como lida / todas como lidas | Clicar na notificação ou em "Marcar todas" e confirmar persistência após recarregar. |
 | 11 | Isolamento entre clientes (RLS) | Tentar consultar/atualizar `notifications` de outro `user_id` via API com JWT de outro cliente; deve retornar vazio/erro. |
 | 12–13 | Isolamento de falhas Push/WhatsApp | Remover temporariamente credencial de um canal e verificar que o outro canal e a notificação in-app funcionam normalmente (`notification_deliveries` registra `failed`/`skipped` sem travar). |
